@@ -60,4 +60,11 @@ class BillingTest {
         assertEquals("Персональные данные", panelLabel("Пользователи/Персональные данные"))
         assertEquals("Платежи", panelLabel(payPage))
     }
+
+    @Test fun everyDestinationHasItsOwnIcon() {
+        val pages = destinations + cloudPages.map { "SHM Cloud/$it" } + listOf(menuPage, panelPage)
+        val resources = pages.map(::iconForRoute)
+        assertFalse(resources.contains(0))
+        assertEquals(pages.size, resources.distinct().size)
+    }
 }

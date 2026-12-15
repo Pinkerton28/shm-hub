@@ -84,6 +84,8 @@ val sections = listOf(
     Section("Топология"), Section("SHM Cloud")
 )
 
+val cloudPages = listOf("Подписка", "Платежные системы", "Конвертер валют")
+
 val destinations = sections.flatMap { group ->
     listOf(group.title) + group.children.map { "${group.title}/$it" }
 }

@@ -149,7 +149,7 @@ private fun Profile(user: User, open: Open) {
             Caption("Баланс")
             Text(demo.balance(user.id).rubles(), fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
-        Item("Управлять аккаунтами", value = accounts.size.toString(), icon = Icons.Default.AccountCircle) {
+        Item("Управлять аккаунтами", value = accounts.size.toString(), icon = pageIcon(accountsPage)) {
             open("owned:${user.id}")
         }
     }
@@ -232,7 +232,7 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
         when {
             page == homePage -> Dashboard(open)
             page == menuPage -> {
-                Group { Item(panelPage, icon = Icons.Default.Settings) { open(panelPage) } }
+                Group { Item(panelPage, icon = pageIcon(panelPage)) { open(panelPage) } }
                 sections.forEach { section ->
                     if (section.children.isEmpty()) {
                         Spacer(Modifier.height(10.dp))
@@ -241,7 +241,8 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
                         Label(section.title)
                         Group {
                             section.children.forEach { name ->
-                                Item(name) { open("${section.title}/$name") }
+                                val route = "${section.title}/$name"
+                                Item(name, icon = pageIcon(route)) { open(route) }
                             }
                         }
                     }
@@ -300,10 +301,13 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
             else -> {
                 val group = sections.firstOrNull { it.title == page }
                 val links = group?.children.orEmpty().ifEmpty {
-                    if (page == "SHM Cloud") listOf("Подписка", "Платежные системы", "Конвертер валют") else emptyList()
+                    if (page == "SHM Cloud") cloudPages else emptyList()
                 }
                 if (links.isNotEmpty()) Group {
-                    links.forEach { Item(it) { open("$page/$it") } }
+                    links.forEach { name ->
+                        val route = "$page/$name"
+                        Item(name, icon = pageIcon(route)) { open(route) }
+                    }
                 } else Group { Item(page.replace("/", " / "), "Раздел пока недоступен в демо-версии.") }
             }
         }

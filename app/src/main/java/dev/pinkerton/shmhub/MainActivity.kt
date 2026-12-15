@@ -55,20 +55,6 @@ class MainActivity : ComponentActivity() {
 typealias Open = (String) -> Unit
 val colors @Composable get() = MaterialTheme.colorScheme
 
-fun pageIcon(page: String) = when (page.substringAfterLast('/')) {
-    homePage -> Icons.Default.Home
-    usersPage, "Профили" -> Icons.Default.Person
-    "Платежи" -> Icons.Default.ShoppingCart
-    tasksPage, "Текущие задачи" -> Icons.AutoMirrored.Filled.List
-    "Настройки", "Конфигурация" -> Icons.Default.Settings
-    "Группы" -> if (page.startsWith("Сервера/")) Icons.Default.Build else Icons.Default.Person
-    "Аккаунты" -> Icons.Default.AccountCircle
-    "Сервера" -> Icons.Default.Build
-    "SHM Cloud" -> Icons.Default.Star
-    menuPage -> Icons.Default.Menu
-    else -> Icons.Default.Info
-}
-
 @Composable
 fun Brand() {
     Box(Modifier.size(37.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF101D38)), contentAlignment = Alignment.Center) {
@@ -122,7 +108,7 @@ private fun Hub() {
                         if (page != usersPage && page != profilesPage) open(profilesPage)
                     }
                 }) {
-                    if (page == menuPage) Icon(Icons.Default.Settings, panelPage)
+                    if (page == menuPage) Icon(pageIcon(panelPage), panelPage)
                     else Icon(Icons.Default.Search, "Поиск пользователей")
                 }
             }
@@ -141,8 +127,7 @@ private fun Hub() {
                             Box(Modifier.size(52.dp, 30.dp).clip(CircleShape)
                                 .background(if (active) colors.surfaceVariant else Color.Transparent),
                                 contentAlignment = Alignment.Center) {
-                                if (route == payPage) Icon(painterResource(R.drawable.payments), null, tint = ink)
-                                else Icon(pageIcon(route), null, tint = ink)
+                                Icon(pageIcon(route), null, tint = ink)
                             }
                             BasicText(
                                 text = label,
@@ -212,10 +197,12 @@ fun Panel(panel: List<String>, change: (List<String>) -> Unit) {
                             }
                         }
                     }, contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Menu, null, tint = colors.onSurfaceVariant)
+                        Icon(painterResource(R.drawable.ic_grip_vertical), null, tint = colors.onSurfaceVariant)
                     }
                     Row(Modifier.weight(1f).fillMaxHeight().clickable { slot = index }.padding(end = 16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
+                        Icon(pageIcon(target), null, Modifier.size(22.dp), tint = colors.primary)
+                        Spacer(Modifier.width(10.dp))
                         Text(target.replace("/", " / "), Modifier.weight(1f))
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
                     }
@@ -233,7 +220,9 @@ fun Panel(panel: List<String>, change: (List<String>) -> Unit) {
                 destinations.forEach { option ->
                     Row(Modifier.fillMaxWidth().clickable {
                         change(panel.replaceSlot(slot, option)); slot = -1
-                    }.padding(vertical = 14.dp)) {
+                    }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(pageIcon(option), null, Modifier.size(22.dp), tint = colors.primary)
+                        Spacer(Modifier.width(10.dp))
                         Text(option.replace("/", " / "), Modifier.weight(1f))
                         if (panel[slot] == option) Icon(Icons.Default.Check, null)
                     }
