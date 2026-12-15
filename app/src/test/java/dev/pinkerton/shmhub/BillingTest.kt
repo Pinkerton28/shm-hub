@@ -42,4 +42,22 @@ class BillingTest {
         assertTrue("Пользователи/Группы" in destinations)
         assertEquals(10, sections.single { it.title == usersPage }.children.size)
     }
+
+    @Test fun panelTracksDestinationAndFallback() {
+        assertEquals(usersPage, panelSelection(profilesPage, defaultPanel))
+        assertEquals(usersPage, panelSelection("account:2", defaultPanel))
+        assertEquals(tasksPage, panelSelection("job:8124", defaultPanel))
+        assertEquals(payPage, panelSelection("payment:0", defaultPanel))
+        val custom = defaultPanel.replaceSlot(1, accountsPage)
+        assertEquals(accountsPage, panelSelection("owned:40096", custom))
+        assertEquals(menuPage, panelSelection(profilesPage, custom))
+        assertEquals(profilesPage, panelSelection(profilesPage, custom.replaceSlot(0, profilesPage)))
+    }
+
+    @Test fun groupLabelsDistinguishOwners() {
+        assertEquals("Пользователи\nГруппы", panelLabel("Пользователи/Группы"))
+        assertEquals("Сервера\nГруппы", panelLabel("Сервера/Группы"))
+        assertEquals("Персональные данные", panelLabel("Пользователи/Персональные данные"))
+        assertEquals("Платежи", panelLabel(payPage))
+    }
 }

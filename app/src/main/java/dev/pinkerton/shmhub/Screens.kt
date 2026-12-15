@@ -19,6 +19,9 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.*
@@ -49,11 +52,12 @@ fun Item(
     Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
         .heightIn(min = 53.dp).padding(horizontal = 15.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (icon != null) Icon(icon, null, tint = if (error) colors.error else colors.primary, modifier = Modifier.size(22.dp))
+        if (icon != null && !error) Icon(icon, null, tint = colors.primary, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
             Text(name, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp)
             if (note.isNotBlank()) Text(note, color = colors.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
         }
+        if (error && icon != null) Icon(icon, null, tint = colors.error, modifier = Modifier.size(22.dp))
         if (value.isNotEmpty()) Text(value, color = if (error) colors.error else colors.onSurface,
             fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
         if (onClick != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
@@ -163,11 +167,20 @@ private fun ServiceLine(user: User, open: Open) {
 }
 
 @Composable
-private fun Directory(page: String, open: Open) {
+private fun Directory(page: String, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
     val owner = page.substringAfter(':', "").toIntOrNull()
     val isAccount = page == accountsPage || owner != null
     var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(searchRequested) {
+        if (searchRequested && !isAccount) {
+            requester.requestFocus()
+            keyboard?.show()
+            onFocused()
+        }
+    }
     if (owner == null) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             sections.first { it.title == usersPage }.children.forEach { child ->
@@ -181,7 +194,7 @@ private fun Directory(page: String, open: Open) {
     }
     OutlinedTextField(
         value = query, onValueChange = { query = it }, singleLine = true,
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).focusRequester(requester),
         leadingIcon = { Icon(Icons.Default.Search, null) },
         trailingIcon = if (query.isBlank()) null else {
             { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Очистить") } }
@@ -213,7 +226,7 @@ private fun Directory(page: String, open: Open) {
 }
 
 @Composable
-fun Pages(page: String, open: Open) {
+fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
     val id = page.substringAfter(':', "").toIntOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
         when {
@@ -234,8 +247,8 @@ fun Pages(page: String, open: Open) {
                     }
                 }
             }
-            page == usersPage || page == "Пользователи/Профили" || page == accountsPage ||
-                page.startsWith("owned:") -> Directory(page, open)
+            page == usersPage || page == profilesPage || page == accountsPage ||
+                page.startsWith("owned:") -> Directory(page, open, searchRequested, onFocused)
             page.startsWith("user:") -> Profile(demo.user(requireNotNull(id)), open)
             page.startsWith("account:") -> {
                 val a = demo.accounts[requireNotNull(id)]

@@ -103,3 +103,24 @@ fun List<String>.replaceSlot(index: Int, target: String): List<String> {
     result[index] = target
     return result.panelOrDefault()
 }
+
+const val profilesPage = "Пользователи/Профили"
+
+fun panelSelection(page: String, panel: List<String>): String {
+    val target = when {
+        page.startsWith("user:") -> profilesPage
+        page.startsWith("owned:") || page.startsWith("account:") -> accountsPage
+        page.startsWith("payment:") -> payPage
+        page.startsWith("job:") -> "Задачи/Текущие задачи"
+        else -> page
+    }
+    return when {
+        target in panel -> target
+        target.substringBefore('/') in panel -> target.substringBefore('/')
+        target == usersPage && profilesPage in panel -> profilesPage
+        else -> menuPage
+    }
+}
+
+fun panelLabel(route: String): String =
+    if (route.endsWith("/Группы")) route.replace("/", "\n") else route.substringAfterLast('/')

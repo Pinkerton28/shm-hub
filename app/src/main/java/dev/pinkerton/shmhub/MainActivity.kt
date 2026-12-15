@@ -10,6 +10,10 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -57,6 +61,7 @@ fun pageIcon(page: String) = when (page.substringAfterLast('/')) {
     "Платежи" -> Icons.Default.ShoppingCart
     tasksPage, "Текущие задачи" -> Icons.AutoMirrored.Filled.List
     "Настройки", "Конфигурация" -> Icons.Default.Settings
+    "Группы" -> if (page.startsWith("Сервера/")) Icons.Default.Build else Icons.Default.Person
     "Аккаунты" -> Icons.Default.AccountCircle
     "Сервера" -> Icons.Default.Build
     "SHM Cloud" -> Icons.Default.Star
@@ -76,6 +81,7 @@ private fun Hub() {
     val prefs = LocalContext.current.getSharedPreferences("hub", 0)
     var panel by remember { mutableStateOf(prefs.getString("panel", "")!!.split('|').panelOrDefault()) }
     var history by rememberSaveable { mutableStateOf(homePage) }
+    var searchRequested by remember { mutableStateOf(false) }
     val savedPages = rememberSaveableStateHolder()
     val page = history.substringAfterLast('|')
     val hasBack = history.contains('|')
@@ -93,10 +99,10 @@ private fun Hub() {
         page.startsWith("payment:") -> "Просмотр платежа"
         page.startsWith("job:") -> "Задача #"+page.substringAfter(':')
         page == homePage -> "SHM Hub"
-        page == "Пользователи/Профили" -> usersPage
+        page == profilesPage -> usersPage
         else -> page.substringAfterLast('/')
     }
-    val current = history.split('|').lastOrNull { it in panel || it == menuPage }
+    val current = panelSelection(page, panel)
     Scaffold(
         containerColor = colors.background,
         topBar = {
@@ -109,7 +115,13 @@ private fun Hub() {
                 Text("Демо", Modifier.clip(CircleShape).background(colors.surfaceVariant)
                     .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = { open(if (page == menuPage) panelPage else "Пользователи/Профили") }) {
+                IconButton(onClick = {
+                    if (page == menuPage) open(panelPage)
+                    else {
+                        searchRequested = true
+                        if (page != usersPage && page != profilesPage) open(profilesPage)
+                    }
+                }) {
                     if (page == menuPage) Icon(Icons.Default.Settings, panelPage)
                     else Icon(Icons.Default.Search, "Поиск пользователей")
                 }
@@ -120,7 +132,7 @@ private fun Hub() {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 7.dp)) {
                     (panel + menuPage).forEach { route ->
                         val active = route == current
-                        val label = route.substringAfterLast('/')
+                        val label = panelLabel(route)
                         val ink = if (active) colors.primary else colors.onSurfaceVariant
                         Column(Modifier.weight(if (label.length >= 10) 1.36f else 1f)
                             .selectableTab(active) {
@@ -132,8 +144,15 @@ private fun Hub() {
                                 if (route == payPage) Icon(painterResource(R.drawable.payments), null, tint = ink)
                                 else Icon(pageIcon(route), null, tint = ink)
                             }
-                            Text(label, color = ink, fontSize = 11.sp, maxLines = 1,
-                                fontWeight = FontWeight.Medium, overflow = TextOverflow.Ellipsis)
+                            BasicText(
+                                text = label,
+                                modifier = Modifier.fillMaxWidth().padding(top = 3.dp),
+                                style = TextStyle(color = ink, fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center, lineHeight = 14.sp),
+                                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = 11.sp),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -145,7 +164,7 @@ private fun Hub() {
                 if (page == panelPage) Panel(panel) { next ->
                     panel = next
                     prefs.edit { putString("panel", next.joinToString("|")) }
-                } else Pages(page, open)
+                } else Pages(page, open, searchRequested) { searchRequested = false }
             }
         }
     }
