@@ -13,32 +13,32 @@ class ServiceLedgerTest {
         assertEquals(2, children.count { it.status == ServiceStatus.ACTIVE })
         assertEquals(2956, children.single { it.status == ServiceStatus.PROGRESS }.id)
         assertEquals(2956, demo.tasks.single { it.error }.serviceId)
-        assertEquals(300, ledger.chargesFor(parent.id).single().debit)
+        assertEquals(300.toBigDecimal(), ledger.chargesFor(parent.id).single().debit)
         assertTrue(children.all { ledger.chargesFor(it.id).isEmpty() })
-        assertEquals(200, demo.balance(40096))
+        assertEquals(200.toBigDecimal(), demo.balance(40096))
     }
 
     @Test fun pendingEntryDoesNotReduceBalance() {
         val charge = ledger.withdrawal(3686)
-        assertEquals(450, charge.total)
+        assertEquals(450.toBigDecimal(), charge.total)
         assertNull(charge.charged)
-        assertEquals(0, charge.debit)
-        assertEquals(300, demo.balance(40102))
+        assertEquals(0.toBigDecimal(), charge.debit)
+        assertEquals(300.toBigDecimal(), demo.balance(40102))
     }
 
     @Test fun discountIsAppliedBeforeBonus() {
         val charge = ledger.withdrawal(3687)
-        assertEquals(250, charge.total)
-        assertEquals(250, charge.debit)
-        assertEquals(200, demo.balance(40101))
+        assertEquals(250.toBigDecimal(), charge.total)
+        assertEquals(250.toBigDecimal(), charge.debit)
+        assertEquals(200.toBigDecimal(), demo.balance(40101))
     }
 
     @Test fun multipleOrdersAndPaymentsRemainIndependent() {
         assertEquals(8, ledger.roots.size)
         assertEquals(2, ledger.servicesOf(40097).size)
         assertEquals(2, ledger.withdrawalsOf(40097).size)
-        assertEquals(750, demo.balance(40097))
-        assertEquals(900, ledger.withdrawal(3691).total)
+        assertEquals(750.toBigDecimal(), demo.balance(40097))
+        assertEquals(900.toBigDecimal(), ledger.withdrawal(3691).total)
     }
 
     @Test fun filtersUseExactIds() {

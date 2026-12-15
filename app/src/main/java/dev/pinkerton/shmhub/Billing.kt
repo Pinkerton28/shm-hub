@@ -1,5 +1,7 @@
 package dev.pinkerton.shmhub
 
+import java.math.BigDecimal
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -35,6 +37,7 @@ class Billing(
     val tasks: List<Task>,
     ledger: ServiceLedger = ServiceLedger()
 ) {
+    var directory by mutableStateOf(CatalogState())
     var ledger by mutableStateOf(ledger)
         private set
 
@@ -64,7 +67,7 @@ class Billing(
     fun user(id: Int) = byId.getValue(id)
     fun accountsOf(id: Int) = accounts.filter { it.userId == id }
     fun login(id: Int) = accountsOf(id).firstOrNull { it.primary }?.value.orEmpty()
-    fun balance(id: Int) = payments.filter { it.userId == id }.sumOf { it.amount } -
+    fun balance(id: Int) = payments.filter { it.userId == id }.sumOf { it.amount.toBigDecimal() } -
         ledger.withdrawalsOf(id).sumOf { it.debit }
     fun find(query: String): List<User> {
         val text = query.trim().removePrefix("#").removePrefix("@")
@@ -77,6 +80,17 @@ class Billing(
 }
 
 fun Int.rubles() = NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru-RU")).format(this) + " ₽"
+
+fun BigDecimal.rubles(): String = NumberFormat.getNumberInstance(Locale.forLanguageTag("ru-RU")).apply {
+    minimumFractionDigits = if (stripTrailingZeros().scale() > 0) 2 else 0
+    maximumFractionDigits = 2
+}.format(this) + " ₽"
+
+fun parseCost(input: String): BigDecimal {
+    val value = input.trim().replace(',', '.')
+    require(Regex("[0-9]{1,7}([.][0-9]{1,2})?").matches(value)) { "Введите стоимость с точностью до копеек" }
+    return value.toBigDecimal().also { require(it <= 1_000_000.toBigDecimal()) { "Проверьте стоимость" } }
+}
 
 val demo = Billing(
     users = listOf(
@@ -161,6 +175,7 @@ fun panelSelection(page: String, panel: List<String>): String {
         page.startsWith("user:") -> profilesPage
         page.startsWith("owned:") || page.startsWith("account:") -> accountsPage
         page.startsWith("payment:") -> payPage
+        page.startsWith("event:") -> eventsPage
         page.startsWith("tariff:") -> catalogPage
         page.startsWith("service:") -> servicesPage
         page.startsWith("withdrawal:") -> withdrawalsPage

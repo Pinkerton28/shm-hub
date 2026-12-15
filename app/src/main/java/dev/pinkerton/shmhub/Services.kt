@@ -1,5 +1,7 @@
 package dev.pinkerton.shmhub
 
+import java.math.BigDecimal
+
 const val catalogPage = "Услуги/Каталог"
 const val servicesPage = "Пользователи/Услуги пользователей"
 const val withdrawalsPage = "Пользователи/Списания"
@@ -24,7 +26,7 @@ data class UserService(
 data class Withdrawal(
     val id: Int,
     val serviceId: Int,
-    val price: Int,
+    val price: BigDecimal,
     val created: String,
     val charged: String?,
     val expires: String?,
@@ -35,21 +37,24 @@ data class Withdrawal(
     val tariffName: String? = null,
     val tariffId: Int? = null,
     val days: Int = 0,
-    val partialAmount: Int? = null
+    val partialAmount: BigDecimal? = null,
+    val customPeriod: String? = null
 ) {
-    // Расчет для демонстрационных тарифов в целых рублях.
     init {
-        require(price in 0..1_000_000 && count in 1..100 && months in 0..120)
+        require(price.signum() >= 0 && price <= 1_000_000.toBigDecimal() && price.scale() <= 2 && count in 1..100 && months in 0..120)
         require(discount in 0..100 && bonuses >= 0)
         require((months > 0 && days == 0 && partialAmount == null) ||
-            (months == 0 && days in 1..31 && partialAmount != null && partialAmount > 0))
-        require(gross in bonuses.toLong()..Int.MAX_VALUE.toLong())
+            (months == 0 && days in 1..31 && partialAmount != null && partialAmount.signum() > 0))
+        require(gross >= bonuses.toBigDecimal())
     }
 
-    private val gross: Long get() = partialAmount?.toLong()
-        ?: (price.toLong() * count * months * (100 - discount) + 50) / 100
-    val total: Int get() = gross.toInt() - bonuses
-    val debit: Int get() = if (charged == null) 0 else total
+    private val gross: BigDecimal get() = partialAmount ?: price
+        .multiply((count * months * (100 - discount)).toBigDecimal())
+        .movePointLeft(2).setScale(2, java.math.RoundingMode.HALF_UP)
+    val total: BigDecimal get() = (gross - bonuses.toBigDecimal()).let {
+        if (it.remainder(BigDecimal.ONE).signum() == 0) it.setScale(0) else it.setScale(2)
+    }
+    val debit: BigDecimal get() = if (charged == null) BigDecimal.ZERO else total
 }
 
 class ServiceLedger(
@@ -79,6 +84,15 @@ class ServiceLedger(
     fun service(id: Int) = byId.getValue(id)
     fun withdrawal(id: Int) = byWithdrawal.getValue(id)
     fun childrenOf(id: Int) = children[id].orEmpty()
+    fun descendants(id: Int): Set<Int> = buildSet {
+        fun visit(parent: Int) {
+            childrenOf(parent).forEach { child ->
+                add(child.id)
+                visit(child.id)
+            }
+        }
+        visit(id)
+    }
     fun chargesFor(id: Int) = charges[id].orEmpty()
     fun withdrawalsOf(userId: Int) = withdrawals.filter { service(it.serviceId).userId == userId }
     fun servicesOf(userId: Int) = roots.filter { it.userId == userId }
@@ -124,13 +138,13 @@ fun demoLedger() = ServiceLedger(
         UserService(2969, 40102, 115, "Расширенный", ServiceStatus.NOT_PAID)
     ),
     withdrawals = listOf(
-        Withdrawal(3692, 2953, 300, "16.12.2026 14:25", "16.12.2026 14:28", "16.01.2027"),
-        Withdrawal(3691, 2964, 300, "16.12.2026 14:16", "16.12.2026 14:16", "16.03.2027", months = 3),
-        Withdrawal(3690, 2966, 300, "16.12.2026 13:52", "16.12.2026 13:52", "16.01.2027"),
-        Withdrawal(3689, 2960, 300, "15.12.2026 13:22", "15.12.2026 13:22", "15.02.2027", months = 2),
-        Withdrawal(3688, 2967, 300, "14.12.2026 12:57", "14.12.2026 12:57", "14.01.2027"),
-        Withdrawal(3687, 2968, 300, "13.12.2026 11:23", "13.12.2026 11:23", "13.01.2027", discount = 10, bonuses = 20),
-        Withdrawal(3686, 2969, 450, "12.12.2026 10:12", null, null),
-        Withdrawal(3685, 2965, 100, "11.12.2026 17:45", "11.12.2026 17:45", "11.01.2027")
+        Withdrawal(3692, 2953, 300.toBigDecimal(), "16.12.2026 14:25", "16.12.2026 14:28", "16.01.2027"),
+        Withdrawal(3691, 2964, 300.toBigDecimal(), "16.12.2026 14:16", "16.12.2026 14:16", "16.03.2027", months = 3),
+        Withdrawal(3690, 2966, 300.toBigDecimal(), "16.12.2026 13:52", "16.12.2026 13:52", "16.01.2027"),
+        Withdrawal(3689, 2960, 300.toBigDecimal(), "15.12.2026 13:22", "15.12.2026 13:22", "15.02.2027", months = 2),
+        Withdrawal(3688, 2967, 300.toBigDecimal(), "14.12.2026 12:57", "14.12.2026 12:57", "14.01.2027"),
+        Withdrawal(3687, 2968, 300.toBigDecimal(), "13.12.2026 11:23", "13.12.2026 11:23", "13.01.2027", discount = 10, bonuses = 20),
+        Withdrawal(3686, 2969, 450.toBigDecimal(), "12.12.2026 10:12", null, null),
+        Withdrawal(3685, 2965, 100.toBigDecimal(), "11.12.2026 17:45", "11.12.2026 17:45", "11.01.2027")
     )
 )

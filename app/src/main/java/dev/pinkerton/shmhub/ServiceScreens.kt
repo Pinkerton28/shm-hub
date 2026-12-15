@@ -130,42 +130,13 @@ fun WithdrawalDetails(charge: Withdrawal, open: Open) {
     Group {
         Item("Цена", value = charge.price.rubles())
         Item("Количество", value = charge.count.toString())
-        if (charge.days > 0) Item("Период (дн.)", value = charge.days.toString())
+        if (charge.customPeriod != null) Item("Период услуги", value = charge.customPeriod)
+        else if (charge.days > 0) Item("Период (дн.)", value = charge.days.toString())
         else Item("Период (мес.)", value = charge.months.toString())
         Item("Скидка", value = "${charge.discount} %")
         Item("Бонусы", value = charge.bonuses.rubles())
         Item("Дата создания", value = charge.created)
         Item("Дата списания", value = charge.charged ?: "Нет")
         charge.expires?.let { Item("Дата окончания", value = it) }
-    }
-}
-
-@Composable
-fun TariffLine(tariff: Tariff, open: Open) {
-    Item(tariff.title, "ID услуги ${tariff.id}", tariff.cost.rubles()) { open("tariff:${tariff.id}") }
-}
-
-@Composable
-fun TariffDetails(tariff: Tariff, open: Open) {
-    Group {
-        Item("Название", tariff.title)
-        Item("Стоимость", value = tariff.cost.rubles())
-        Item("Период (мес.)", value = "1")
-        Item("Доступно к заказу", value = if (tariff in tariffs) "Да" else "Нет")
-        Item("Разрешить частичное продление", value = if (tariff.partial) "Да" else "Нет")
-    }
-    if (tariff.id == 110) {
-        Label("Дочерние услуги")
-        Group { catalog.filter { it.id in 111..113 }.forEach { TariffLine(it, open) } }
-    }
-    Label("Услуги пользователей")
-    val orders = demo.ledger.findServices(tariff.id.toString(), IdFilter.SERVICE)
-    Group {
-        if (orders.isEmpty()) Item("Нет данных")
-        orders.forEach { order ->
-            Item("Пользователь #${order.userId}", "US ID ${order.id}", order.status.title) {
-                open("service:${order.id}")
-            }
-        }
     }
 }

@@ -1,5 +1,7 @@
 package dev.pinkerton.shmhub
 
+import java.math.BigDecimal
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -14,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import org.json.JSONObject
 
 @Composable
-private fun Form(
+internal fun Form(
     title: String, action: String, dismiss: () -> Unit,
     submit: () -> Unit, content: @Composable ColumnScope.() -> Unit
 ) {
@@ -45,17 +47,18 @@ private fun Form(
 }
 
 @Composable
-private fun Field(title: String, value: String, number: Boolean = true, change: (String) -> Unit) {
+internal fun Field(title: String, value: String, number: Boolean = true, change: (String) -> Unit) {
+    val decimal = title == "Стоимость" || title == "Цена" || title == "Период услуги"
     OutlinedTextField(
-        value, { if (!number || it.all(Char::isDigit)) change(it) },
+        value, { if (decimal || !number || it.all(Char::isDigit)) change(it) },
         label = { Text(title) }, modifier = Modifier.fillMaxWidth(),
-        singleLine = title != "Settings",
-        keyboardOptions = KeyboardOptions(keyboardType = if (number) KeyboardType.Number else KeyboardType.Text)
+        singleLine = title !in listOf("Settings", "Описание", "Конфигурация", "Настройки", "Исходный код", "Команда *"),
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else if (number) KeyboardType.Number else KeyboardType.Text)
     )
 }
 
 @Composable
-private fun <T> Pick(label: String, value: T, choices: List<T>, name: (T) -> String, choose: (T) -> Unit) {
+internal fun <T> Pick(label: String, value: T, choices: List<T>, name: (T) -> String, choose: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Column {
         Caption(label)
@@ -84,7 +87,7 @@ private fun settingsObject(text: String): String {
 fun nextName(id: Int?): String = when (id) {
     null -> "Не изменять"
     0 -> "Удалить по истечению"
-    else -> tariffs.first { it.id == id }.title
+    else -> demo.directory.items.find { it.id == id }?.title ?: "#$id"
 }
 
 @Composable
@@ -93,28 +96,36 @@ fun AddService(open: Open, userId: Int? = null) {
     TextButton(onClick = { show = true }) { Text("Добавить") }
     if (!show) return
     var owner by rememberSaveable { mutableIntStateOf(userId ?: demo.users.first().id) }
+    val tariffs = demo.directory.active.filter { it.available }
+    if (tariffs.isEmpty()) {
+        Form("Новая услуга пользователя", "Закрыть", { show = false }, { show = false }) {
+            Text("Нет доступных услуг")
+        }
+        return
+    }
     var tariffId by rememberSaveable { mutableIntStateOf(tariffs.first().id) }
-    val tariff = tariffs.first { it.id == tariffId }
+    val tariff = tariffs.find { it.id == tariffId } ?: tariffs.first()
     var price by rememberSaveable(tariffId) { mutableStateOf(tariff.cost.toString()) }
-    var period by rememberSaveable { mutableStateOf("1") }
+    var period by rememberSaveable(tariffId) { mutableStateOf("1") }
     var settings by rememberSaveable { mutableStateOf("{}") }
     Form("Новая услуга пользователя", "Создать", { show = false }, {
         val id = demo.ledger.nextId()
-        demo.applyDemo(demo.order(owner, tariff, price.toInt(), period.toInt(), settingsObject(settings)))
+        demo.applyDemo(demo.order(owner, tariff, parseCost(price), period.toInt(), settingsObject(settings)))
         show = false
         open("service:$id")
     }) {
         Pick("Пользователь", owner, demo.users.map { it.id }, { "#$it · ${demo.user(it).name}" }) { owner = it }
         Pick("Услуга", tariffId, tariffs.map { it.id }, { nextName(it) }) { tariffId = it }
         Field("Стоимость", price) { price = it }
-        Field("Период (мес)", period) { period = it }
+        if (tariff.period == "1") Field("Период (мес)", period) { period = it }
+        else Caption(if (tariff.instant) "Мгновенная услуга" else "Период услуги · ${tariff.period}")
         Field("Settings", settings, false) { settings = it }
-        val sum = (price.toLongOrNull() ?: 0) * (period.toIntOrNull() ?: 0)
+        val sum = runCatching { parseCost(price) * period.toInt().toBigDecimal() }.getOrNull()
         val balance = demo.balance(owner)
         Caption("Баланс ${balance.rubles()}")
-        if (sum in 0..120_000_000L) {
-            Text("Итого ${sum.toInt().rubles()}")
-            if (sum > balance) Text("Недостаточно средств. Услуга останется неоплаченной.", color = colors.error)
+        if (sum != null) {
+            Text("Итого ${sum.rubles()}")
+            if (sum > balance && !tariff.credit) Text("Недостаточно средств. Услуга останется неоплаченной.", color = colors.error)
         }
     }
 }
@@ -153,7 +164,7 @@ fun ServiceActions(service: UserService) {
                     Switch(auto, { auto = it })
                 }
                 if (service.parentId == null) {
-                    Pick("След. услуга", next, listOf(null, 0) + tariffs.map { it.id }, ::nextName) { next = it }
+                    Pick("След. услуга", next, listOf(null, 0) + demo.directory.active.map { it.id }, ::nextName) { next = it }
                 }
                 Field("Settings", settings, false) { settings = it }
             }
@@ -181,9 +192,13 @@ fun ServiceActions(service: UserService) {
 
 @Composable
 private fun ChangeTariff(service: UserService, close: () -> Unit) {
-    val choices = tariffs.filter { it.id != service.tariffId }
+    val choices = demo.directory.active.filter { it.available && it.id != service.tariffId }
+    if (choices.isEmpty()) {
+        Form("Смена тарифа услуги", "Закрыть", close, close) { Text("Нет доступных услуг") }
+        return
+    }
     var target by rememberSaveable { mutableIntStateOf(choices.first().id) }
-    val tariff = choices.first { it.id == target }
+    val tariff = choices.find { it.id == target } ?: choices.first()
     val available = ChangeMode.entries.filter {
         when (it) {
             ChangeMode.LATER -> service.status == ServiceStatus.ACTIVE
@@ -234,7 +249,7 @@ fun EditWithdrawal(charge: Withdrawal) {
     var end by rememberSaveable { mutableStateOf(charge.expires.orEmpty()) }
     val preview = runCatching {
         charge.copy(
-            price = price.toInt(), count = count.toInt(), discount = discount.toInt(),
+            price = parseCost(price), count = count.toInt(), discount = discount.toInt(),
             bonuses = bonuses.toInt(), months = months.toInt(), expires = end.ifBlank { null }
         )
     }.getOrNull()

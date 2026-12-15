@@ -315,6 +315,7 @@ private fun Directory(page: String, open: Open, searchRequested: Boolean, onFocu
 @Composable
 fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
     when (page) {
+        catalogPage, eventsPage -> return CatalogList(page, open, searchRequested, onFocused)
         payPage -> return SearchableList(open, searchRequested, onFocused, "ID платежа",
             find = demo::findPayments, itemId = { it.id }) { payment, navigate ->
             PaymentLine(payment, showIds = true, open = navigate)
@@ -332,8 +333,11 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
         when {
             page == homePage -> Dashboard(open)
-            page == catalogPage -> Group { tariffs.forEach { TariffLine(it, open) } }
-            page.startsWith("tariff:") -> TariffDetails(catalog.first { it.id == id }, open)
+            page.startsWith("tariff:") -> {
+                val tariff = demo.directory.items.find { it.id == id }
+                if (tariff == null) Caption("Услуга не найдена") else TariffDetails(tariff, open)
+            }
+            page.startsWith("event:") -> EventDetails(requireNotNull(id), open)
             page == menuPage -> {
                 Group { Item(panelPage, icon = pageIcon(panelPage)) { open(panelPage) } }
                 sections.forEach { section ->

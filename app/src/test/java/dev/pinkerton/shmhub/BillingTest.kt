@@ -22,7 +22,7 @@ class BillingTest {
     }
 
     @Test fun paymentsAndBalance() {
-        assertEquals(200, demo.balance(40096))
+        assertEquals(200.toBigDecimal(), demo.balance(40096))
         assertEquals(1700, demo.totals(16..16).single())
         assertEquals(4600, demo.totals(10..16).sum())
     }

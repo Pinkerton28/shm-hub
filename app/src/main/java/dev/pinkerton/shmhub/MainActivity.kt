@@ -83,6 +83,8 @@ private fun Hub() {
         page.startsWith("account:") -> "Аккаунт"
         page.startsWith("owned:") -> "Аккаунты"
         page.startsWith("payment:") -> "Просмотр платежа"
+        page.startsWith("event:") -> "Событие #" + page.substringAfter(':')
+        page == eventsPage -> "События услуг"
         page.startsWith("tariff:") -> "Услуга #" + page.substringAfter(':')
         page.startsWith("service:") -> "Услуга #" + page.substringAfter(':')
         page.startsWith("withdrawal:") -> "Списание #" + page.substringAfter(':')
@@ -92,6 +94,8 @@ private fun Hub() {
         else -> page.substringAfterLast('/')
     }
     val searchTitle = when (page) {
+        catalogPage -> "Поиск услуг"
+        eventsPage -> "Поиск событий"
         payPage -> "Поиск платежей"
         servicesPage -> "Поиск услуг"
         withdrawalsPage -> "Поиск списаний"
@@ -114,7 +118,7 @@ private fun Hub() {
                     if (page == menuPage) open(panelPage)
                     else {
                         searchRequested = true
-                        if (page !in listOf(usersPage, profilesPage, payPage, servicesPage, withdrawalsPage)) open(profilesPage)
+                        if (page !in listOf(usersPage, profilesPage, payPage, servicesPage, withdrawalsPage, catalogPage, eventsPage)) open(profilesPage)
                     }
                 }) {
                     if (page == menuPage) Icon(pageIcon(panelPage), panelPage)
