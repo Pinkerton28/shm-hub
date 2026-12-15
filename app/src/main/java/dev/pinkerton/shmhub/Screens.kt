@@ -2,6 +2,10 @@ package dev.pinkerton.shmhub
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -126,15 +130,82 @@ private fun Dashboard(open: Open) {
     }
     Label("Платежи")
     Group {
-        demo.payments.take(3).forEach { PaymentLine(it, open) }
+        demo.payments.take(3).forEach { PaymentLine(it, open = open) }
         TextButton(onClick = { open(payPage) }, modifier = Modifier.padding(start = 7.dp)) { Text("Все платежи") }
     }
 }
 
 @Composable
-private fun PaymentLine(payment: Payment, open: Open) {
-    Item(demo.user(payment.userId).name, "${payment.time} · ${payment.system}", "+${payment.amount.rubles()}") {
-        open("payment:${demo.payments.indexOf(payment)}")
+private fun PaymentLine(payment: Payment, showIds: Boolean = false, open: Open) {
+    Item(
+        name = if (showIds) "Пользователь #${payment.userId}" else demo.user(payment.userId).name,
+        note = if (showIds) "ID ${payment.id} · ${payment.day}.12 · ${payment.time} · ${payment.system}"
+            else "${payment.time} · ${payment.system}",
+        value = payment.signedAmount()
+    ) {
+        open("payment:${payment.id}")
+    }
+}
+
+@Composable
+private fun Payments(open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
+    var filter by rememberSaveable { mutableStateOf(PaymentFilter.USER) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val matches = remember(query, filter) { demo.findPayments(query, filter) }
+    LaunchedEffect(searchRequested) {
+        if (searchRequested) {
+            requester.requestFocus()
+            keyboard?.show()
+            onFocused()
+        }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PaymentFilter.entries.forEach { option ->
+                FilterChip(
+                    selected = filter == option,
+                    onClick = { filter = option },
+                    label = { Text(option.label) },
+                    leadingIcon = if (filter == option) {
+                        { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
+                    } else null
+                )
+            }
+        }
+        OutlinedTextField(
+            value = query,
+            onValueChange = { input ->
+                val digits = input.trim().removePrefix("#")
+                if (digits.all { it in '0'..'9' }) query = digits
+            },
+            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).focusRequester(requester),
+            singleLine = true,
+            placeholder = { Text(if (filter == PaymentFilter.USER) "ID пользователя" else "ID платежа") },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            trailingIcon = if (query.isNotEmpty()) {
+                { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Очистить") } }
+            } else null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+            shape = RoundedCornerShape(17.dp)
+        )
+        if (matches.isEmpty()) {
+            Group { Item("Нет данных") }
+        } else {
+            Surface(shape = RoundedCornerShape(19.dp), color = colors.surface) {
+                LazyColumn {
+                    items(matches, key = { it.id }) { payment ->
+                        PaymentLine(payment, showIds = true) { target ->
+                            focus.clearFocus()
+                            open(target)
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -156,7 +227,7 @@ private fun Profile(user: User, open: Open) {
     Label("Услуги пользователей")
     Group { ServiceLine(user, open) }
     Label("Платежи")
-    Group { demo.payments.filter { it.userId == user.id }.forEach { PaymentLine(it, open) } }
+    Group { demo.payments.filter { it.userId == user.id }.forEach { PaymentLine(it, open = open) } }
 }
 
 @Composable
@@ -227,6 +298,10 @@ private fun Directory(page: String, open: Open, searchRequested: Boolean, onFocu
 
 @Composable
 fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
+    if (page == payPage) {
+        Payments(open, searchRequested, onFocused)
+        return
+    }
     val id = page.substringAfter(':', "").toIntOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
         when {
@@ -260,10 +335,10 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
                     Item(demo.user(a.userId).name, "Открыть профиль пользователя · #${a.userId}") { open("user:${a.userId}") }
                 }
             }
-            page == payPage -> Group { demo.payments.forEach { PaymentLine(it, open) } }
             page.startsWith("payment:") -> {
-                val p = demo.payments[requireNotNull(id)]
+                val p = demo.payment(requireNotNull(id))
                 Group {
+                    Item("ID", value = p.id.toString())
                     Item("Сумма", value = p.amount.rubles())
                     Item("Плат. система", value = p.system)
                     Item("Дата", value = "${p.day} декабря · ${p.time}")
@@ -296,7 +371,7 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
                     Item(demo.user(task.userId).name, "Пользователь #${task.userId}") { open("user:${task.userId}") }
                 }
                 Label("Платежи")
-                Group { demo.payments.filter { it.userId == task.userId }.forEach { PaymentLine(it, open) } }
+                Group { demo.payments.filter { it.userId == task.userId }.forEach { PaymentLine(it, open = open) } }
             }
             else -> {
                 val group = sections.firstOrNull { it.title == page }

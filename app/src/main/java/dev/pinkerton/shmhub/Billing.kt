@@ -5,7 +5,21 @@ import java.util.Locale
 
 data class User(val id: Int, val name: String, val tariff: String)
 data class Account(val userId: Int, val type: String, val value: String, val primary: Boolean = false)
-data class Payment(val userId: Int, val amount: Int, val day: Int, val time: String, val system: String)
+data class Payment(
+    val id: Int,
+    val userId: Int,
+    val amount: Int,
+    val day: Int,
+    val time: String,
+    val system: String
+) {
+    fun signedAmount() = if (amount > 0) "+${amount.rubles()}" else amount.rubles()
+}
+
+enum class PaymentFilter(val label: String) {
+    USER("Пользователь"), ID("ID")
+}
+
 data class Task(val id: Int, val userId: Int, val event: String, val time: String, val error: Boolean = false)
 
 class Billing(
@@ -15,6 +29,17 @@ class Billing(
     val tasks: List<Task>
 ) {
     private val byId = users.associateBy { it.id }
+    private val byPaymentId = payments.associateBy { it.id }
+    fun payment(id: Int) = byPaymentId.getValue(id)
+    fun findPayments(query: String, filter: PaymentFilter = PaymentFilter.USER): List<Payment> {
+        if (query.isBlank()) return payments
+        val id = query.trim().toIntOrNull() ?: return emptyList()
+        return when (filter) {
+            PaymentFilter.USER -> payments.filter { it.userId == id }
+            PaymentFilter.ID -> listOfNotNull(byPaymentId[id])
+        }
+    }
+
     fun user(id: Int) = byId.getValue(id)
     fun accountsOf(id: Int) = accounts.filter { it.userId == id }
     fun login(id: Int) = accountsOf(id).firstOrNull { it.primary }?.value.orEmpty()
@@ -53,15 +78,15 @@ val demo = Billing(
         ).take(listOf(4, 2, 3, 1, 2, 3, 2)[i])
     },
     payments = listOf(
-        Payment(40096, 500, 16, "14:28", "ЮKassa"),
-        Payment(40097, 900, 16, "14:16", "СБП"),
-        Payment(40098, 300, 16, "13:52", "ЮKassa"),
-        Payment(40099, 600, 15, "13:22", "СБП"),
-        Payment(40100, 300, 14, "12:57", "ЮKassa"),
-        Payment(40101, 450, 13, "11:23", "ЮKassa"),
-        Payment(40102, 300, 12, "10:14", "СБП"),
-        Payment(40097, 850, 11, "17:45", "ЮKassa"),
-        Payment(40099, 400, 10, "09:12", "СБП")
+        Payment(9309, 40096, 500, 16, "14:28", "ЮKassa"),
+        Payment(9308, 40097, 900, 16, "14:16", "СБП"),
+        Payment(9307, 40098, 300, 16, "13:52", "ЮKassa"),
+        Payment(9306, 40099, 600, 15, "13:22", "СБП"),
+        Payment(9305, 40100, 300, 14, "12:57", "ЮKassa"),
+        Payment(9304, 40101, 450, 13, "11:23", "ЮKassa"),
+        Payment(9303, 40102, 300, 12, "10:14", "СБП"),
+        Payment(9302, 40097, 850, 11, "17:45", "ЮKassa"),
+        Payment(9301, 40099, 400, 10, "09:12", "СБП")
     ),
     tasks = listOf(
         Task(8124, 40096, "CREATE", "14:28", true),

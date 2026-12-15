@@ -105,11 +105,11 @@ private fun Hub() {
                     if (page == menuPage) open(panelPage)
                     else {
                         searchRequested = true
-                        if (page != usersPage && page != profilesPage) open(profilesPage)
+                        if (page != usersPage && page != profilesPage && page != payPage) open(profilesPage)
                     }
                 }) {
                     if (page == menuPage) Icon(pageIcon(panelPage), panelPage)
-                    else Icon(Icons.Default.Search, "Поиск пользователей")
+                    else Icon(Icons.Default.Search, if (page == payPage) "Поиск платежей" else "Поиск пользователей")
                 }
             }
         },

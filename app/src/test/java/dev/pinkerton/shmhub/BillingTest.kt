@@ -67,4 +67,24 @@ class BillingTest {
         assertFalse(resources.contains(0))
         assertEquals(pages.size, resources.distinct().size)
     }
+
+    @Test fun paymentsByOwnerUseExactShmId() {
+        assertEquals(listOf(9308, 9302), demo.findPayments("40097").map { it.id })
+        assertTrue(demo.findPayments("4009").isEmpty())
+        assertTrue(demo.findPayments("810042701").isEmpty())
+        assertTrue(demo.findPayments("Анна").isEmpty())
+        assertEquals(demo.payments, demo.findPayments("", PaymentFilter.ID))
+        assertTrue(demo.findPayments("9999999999999999999").isEmpty())
+    }
+
+    @Test fun paymentAndOwnerIdsDoNotCollide() {
+        val first = Payment(81, 73, 0, 16, "14:28", "СБП")
+        val second = first.copy(id = 73, userId = 81, amount = -3500)
+        val data = Billing(emptyList(), emptyList(), listOf(first, second), emptyList())
+        assertEquals(listOf(first), data.findPayments("73"))
+        assertEquals(listOf(second), data.findPayments("73", PaymentFilter.ID))
+        assertEquals(second, data.payment(73))
+        assertEquals("0 ₽", first.signedAmount())
+        assertEquals((-3500).rubles(), second.signedAmount())
+    }
 }
