@@ -28,7 +28,7 @@ class ServiceLedgerTest {
 
     @Test fun discountIsAppliedBeforeBonus() {
         val charge = ledger.withdrawal(3687)
-        assertEquals(270, charge.total)
+        assertEquals(250, charge.total)
         assertEquals(250, charge.debit)
         assertEquals(200, demo.balance(40101))
     }

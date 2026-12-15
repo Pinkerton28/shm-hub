@@ -1,5 +1,8 @@
 package dev.pinkerton.shmhub
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -30,8 +33,16 @@ class Billing(
     val accounts: List<Account>,
     val payments: List<Payment>,
     val tasks: List<Task>,
-    val ledger: ServiceLedger = ServiceLedger()
+    ledger: ServiceLedger = ServiceLedger()
 ) {
+    var ledger by mutableStateOf(ledger)
+        private set
+
+    fun applyDemo(change: ServiceLedger) {
+        require(change.services.all { it.userId in byId })
+        this.ledger = change
+    }
+
     private val byId = users.associateBy { it.id }
     private val byPaymentId = payments.associateBy { it.id }
     init {
@@ -150,6 +161,7 @@ fun panelSelection(page: String, panel: List<String>): String {
         page.startsWith("user:") -> profilesPage
         page.startsWith("owned:") || page.startsWith("account:") -> accountsPage
         page.startsWith("payment:") -> payPage
+        page.startsWith("tariff:") -> catalogPage
         page.startsWith("service:") -> servicesPage
         page.startsWith("withdrawal:") -> withdrawalsPage
         page.startsWith("job:") -> "Задачи/Текущие задачи"

@@ -156,6 +156,7 @@ private fun <T> SearchableList(
     serviceFilter: String? = null,
     find: (String, IdFilter) -> List<T>,
     itemId: (T) -> Int,
+    header: (@Composable () -> Unit)? = null,
     line: @Composable (T, Open) -> Unit
 ) {
     var filter by rememberSaveable { mutableStateOf(IdFilter.USER) }
@@ -163,7 +164,7 @@ private fun <T> SearchableList(
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val matches = remember(query, filter) { find(query, filter) }
+    val matches = remember(query, filter, demo.ledger) { find(query, filter) }
     LaunchedEffect(searchRequested) {
         if (searchRequested) {
             requester.requestFocus()
@@ -172,6 +173,7 @@ private fun <T> SearchableList(
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        header?.invoke()
         Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IdFilter.entries.filter { it != IdFilter.SERVICE || serviceFilter != null }.forEach { option ->
                 FilterChip(
@@ -242,7 +244,10 @@ private fun Profile(user: User, open: Open) {
         }
     }
     Label("Услуги пользователей")
-    Group { demo.ledger.servicesOf(user.id).forEach { ServiceLine(it, open) } }
+    Group {
+        demo.ledger.servicesOf(user.id).forEach { ServiceLine(it, open) }
+        AddService(open, user.id)
+    }
     UserWithdrawals(user.id, open)
     Label("Платежи")
     Group { demo.payments.filter { it.userId == user.id }.forEach { PaymentLine(it, open = open) } }
@@ -315,7 +320,7 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
             PaymentLine(payment, showIds = true, open = navigate)
         }
         servicesPage -> return SearchableList(open, searchRequested, onFocused, "ID услуги пользователя",
-            "ID услуги", demo.ledger::findServices, { it.id }) { service, navigate ->
+            "ID услуги", demo.ledger::findServices, { it.id }, header = { AddService(open) }) { service, navigate ->
             ServiceLine(service, navigate)
         }
         withdrawalsPage -> return SearchableList(open, searchRequested, onFocused, "ID списания",
@@ -327,6 +332,8 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
         when {
             page == homePage -> Dashboard(open)
+            page == catalogPage -> Group { tariffs.forEach { TariffLine(it, open) } }
+            page.startsWith("tariff:") -> TariffDetails(catalog.first { it.id == id }, open)
             page == menuPage -> {
                 Group { Item(panelPage, icon = pageIcon(panelPage)) { open(panelPage) } }
                 sections.forEach { section ->
@@ -367,8 +374,14 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
                 }
                 UserWithdrawals(p.userId, open)
             }
-            page.startsWith("service:") -> ServiceDetails(demo.ledger.service(requireNotNull(id)), open)
-            page.startsWith("withdrawal:") -> WithdrawalDetails(demo.ledger.withdrawal(requireNotNull(id)), open)
+            page.startsWith("service:") -> {
+                val service = demo.ledger.services.find { it.id == id }
+                if (service == null) Caption("Услуга не найдена") else ServiceDetails(service, open)
+            }
+            page.startsWith("withdrawal:") -> {
+                val charge = demo.ledger.withdrawals.find { it.id == id }
+                if (charge == null) Caption("Списание не найдено") else WithdrawalDetails(charge, open)
+            }
             page == tasksPage || page == "Задачи/Текущие задачи" || page == "Задачи/Архив задач" -> {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     sections.first { it.title == tasksPage }.children.forEach { name ->

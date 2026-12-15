@@ -83,6 +83,7 @@ private fun Hub() {
         page.startsWith("account:") -> "Аккаунт"
         page.startsWith("owned:") -> "Аккаунты"
         page.startsWith("payment:") -> "Просмотр платежа"
+        page.startsWith("tariff:") -> "Услуга #" + page.substringAfter(':')
         page.startsWith("service:") -> "Услуга #" + page.substringAfter(':')
         page.startsWith("withdrawal:") -> "Списание #" + page.substringAfter(':')
         page.startsWith("job:") -> "Задача #"+page.substringAfter(':')

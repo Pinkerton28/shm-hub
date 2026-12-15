@@ -30,7 +30,7 @@ fun WithdrawalLine(charge: Withdrawal, open: Open) {
     val service = demo.ledger.service(charge.serviceId)
     val pending = charge.charged == null
     Item(
-        name = "ID ${charge.id} · ${service.name}",
+        name = "ID ${charge.id} · ${charge.tariffName ?: service.name}",
         note = "UID ${service.userId} · US ID ${service.id}\n" +
             (charge.charged ?: "Не списано"),
         value = charge.total.rubles(),
@@ -55,15 +55,21 @@ fun ServiceDetails(service: UserService, open: Open) {
     val charges = ledger.chargesFor(service.id)
     val tasks = demo.tasks.filter { it.serviceId == service.id }
     Group {
-        Item(service.name, "ID услуги ${service.tariffId}", service.status.title)
+        Item(service.name, "ID услуги ${service.tariffId}", service.status.title) {
+            open("tariff:${service.tariffId}")
+        }
         Item("Пользователь #${service.userId}", demo.user(service.userId).name) {
             open("user:${service.userId}")
         }
         service.parentId?.let { parent ->
             Item("Родитель", "${ledger.service(parent).name} · #$parent") { open("service:$parent") }
         }
+        Item("Биллинг", value = if (service.autoBill) "Включен" else "Выключен")
+        if (service.parentId == null) Item("След. услуга", value = nextName(service.next))
+        charges.firstOrNull()?.let { Item("Стоимость", value = it.price.rubles()) }
         charges.firstOrNull()?.expires?.let { Item("Действует до", value = it) }
     }
+    ServiceActions(service)
     if (children.isNotEmpty()) {
         val active = children.count { it.status == ServiceStatus.ACTIVE }
         Label("Дочерние услуги · $active из ${children.size}")
@@ -111,19 +117,55 @@ fun WithdrawalDetails(charge: Withdrawal, open: Open) {
         }
         Item("Пользователь #${service.userId}", demo.user(service.userId).name,
             demo.balance(service.userId).rubles()) { open("user:${service.userId}") }
-        Item(service.name, "US ID ${service.id} · ID услуги ${service.tariffId}") {
+        val tariffId = charge.tariffId ?: service.tariffId
+        Item("Услуга", "${charge.tariffName ?: service.name} · ID услуги $tariffId") {
+            open("tariff:$tariffId")
+        }
+        Item(service.name, "US ID ${service.id}") {
             open("service:${service.id}")
         }
     }
+    EditWithdrawal(charge)
     Label("Списание")
     Group {
         Item("Цена", value = charge.price.rubles())
         Item("Количество", value = charge.count.toString())
-        Item("Период (мес.)", value = charge.months.toString())
+        if (charge.days > 0) Item("Период (дн.)", value = charge.days.toString())
+        else Item("Период (мес.)", value = charge.months.toString())
         Item("Скидка", value = "${charge.discount} %")
         Item("Бонусы", value = charge.bonuses.rubles())
         Item("Дата создания", value = charge.created)
         Item("Дата списания", value = charge.charged ?: "Нет")
         charge.expires?.let { Item("Дата окончания", value = it) }
+    }
+}
+
+@Composable
+fun TariffLine(tariff: Tariff, open: Open) {
+    Item(tariff.title, "ID услуги ${tariff.id}", tariff.cost.rubles()) { open("tariff:${tariff.id}") }
+}
+
+@Composable
+fun TariffDetails(tariff: Tariff, open: Open) {
+    Group {
+        Item("Название", tariff.title)
+        Item("Стоимость", value = tariff.cost.rubles())
+        Item("Период (мес.)", value = "1")
+        Item("Доступно к заказу", value = if (tariff in tariffs) "Да" else "Нет")
+        Item("Разрешить частичное продление", value = if (tariff.partial) "Да" else "Нет")
+    }
+    if (tariff.id == 110) {
+        Label("Дочерние услуги")
+        Group { catalog.filter { it.id in 111..113 }.forEach { TariffLine(it, open) } }
+    }
+    Label("Услуги пользователей")
+    val orders = demo.ledger.findServices(tariff.id.toString(), IdFilter.SERVICE)
+    Group {
+        if (orders.isEmpty()) Item("Нет данных")
+        orders.forEach { order ->
+            Item("Пользователь #${order.userId}", "US ID ${order.id}", order.status.title) {
+                open("service:${order.id}")
+            }
+        }
     }
 }

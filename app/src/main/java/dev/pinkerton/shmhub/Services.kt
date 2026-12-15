@@ -1,10 +1,12 @@
 package dev.pinkerton.shmhub
 
+const val catalogPage = "Услуги/Каталог"
 const val servicesPage = "Пользователи/Услуги пользователей"
 const val withdrawalsPage = "Пользователи/Списания"
 
 enum class ServiceStatus(val title: String) {
-    ACTIVE("Активна"), PROGRESS("В обработке"), NOT_PAID("Не оплачена")
+    ACTIVE("Активна"), PROGRESS("В обработке"), NOT_PAID("Не оплачена"),
+    BLOCK("Заблокирована"), REMOVED("Удалена")
 }
 
 data class UserService(
@@ -13,7 +15,10 @@ data class UserService(
     val tariffId: Int,
     val name: String,
     val status: ServiceStatus,
-    val parentId: Int? = null
+    val parentId: Int? = null,
+    val autoBill: Boolean = true,
+    val next: Int? = null,
+    val settings: String = "{}"
 )
 
 data class Withdrawal(
@@ -26,11 +31,25 @@ data class Withdrawal(
     val months: Int = 1,
     val count: Int = 1,
     val discount: Int = 0,
-    val bonuses: Int = 0
+    val bonuses: Int = 0,
+    val tariffName: String? = null,
+    val tariffId: Int? = null,
+    val days: Int = 0,
+    val partialAmount: Int? = null
 ) {
     // Расчет для демонстрационных тарифов в целых рублях.
-    val total: Int get() = price * count * months * (100 - discount) / 100
-    val debit: Int get() = if (charged == null) 0 else total - bonuses
+    init {
+        require(price in 0..1_000_000 && count in 1..100 && months in 0..120)
+        require(discount in 0..100 && bonuses >= 0)
+        require((months > 0 && days == 0 && partialAmount == null) ||
+            (months == 0 && days in 1..31 && partialAmount != null && partialAmount > 0))
+        require(gross in bonuses.toLong()..Int.MAX_VALUE.toLong())
+    }
+
+    private val gross: Long get() = partialAmount?.toLong()
+        ?: (price.toLong() * count * months * (100 - discount) + 50) / 100
+    val total: Int get() = gross.toInt() - bonuses
+    val debit: Int get() = if (charged == null) 0 else total
 }
 
 class ServiceLedger(
@@ -39,7 +58,7 @@ class ServiceLedger(
 ) {
     private val byId = services.associateBy { it.id }
     private val byWithdrawal = withdrawals.associateBy { it.id }
-    private val children = services.groupBy { it.parentId }
+    private val children = services.filter { it.status != ServiceStatus.REMOVED }.groupBy { it.parentId }
     private val charges = withdrawals.groupBy { it.serviceId }
     val roots = children[null].orEmpty()
 
@@ -54,7 +73,7 @@ class ServiceLedger(
                 parentId = parent.parentId
             }
         }
-        require(withdrawals.all { it.serviceId in byId && it.bonuses in 0..it.total })
+        require(withdrawals.all { it.serviceId in byId })
     }
 
     fun service(id: Int) = byId.getValue(id)
@@ -69,8 +88,8 @@ class ServiceLedger(
         val id = query.trim().toIntOrNull() ?: return emptyList()
         return when (filter) {
             IdFilter.USER -> servicesOf(id)
-            IdFilter.ID -> listOfNotNull(byId[id])
-            IdFilter.SERVICE -> services.filter { it.tariffId == id }
+            IdFilter.ID -> listOfNotNull(byId[id]?.takeUnless { it.status == ServiceStatus.REMOVED })
+            IdFilter.SERVICE -> services.filter { it.tariffId == id && it.status != ServiceStatus.REMOVED }
         }
     }
 
