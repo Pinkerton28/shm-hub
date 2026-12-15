@@ -84,6 +84,9 @@ private fun Hub() {
         page.startsWith("owned:") -> "Аккаунты"
         page.startsWith("payment:") -> "Просмотр платежа"
         page.startsWith("event:") -> "Событие #" + page.substringAfter(':')
+        page == libraryPage -> "Библиотека шаблонов"
+        page.startsWith("local:") -> "Локальные"
+        page.startsWith("published:") -> "SHM Cloud"
         page == eventsPage -> "События услуг"
         page.startsWith("tariff:") -> "Услуга #" + page.substringAfter(':')
         page.startsWith("service:") -> "Услуга #" + page.substringAfter(':')
@@ -94,6 +97,7 @@ private fun Hub() {
         else -> page.substringAfterLast('/')
     }
     val searchTitle = when (page) {
+        libraryPage -> "Поиск шаблонов"
         catalogPage -> "Поиск услуг"
         eventsPage -> "Поиск событий"
         payPage -> "Поиск платежей"
@@ -118,7 +122,7 @@ private fun Hub() {
                     if (page == menuPage) open(panelPage)
                     else {
                         searchRequested = true
-                        if (page !in listOf(usersPage, profilesPage, payPage, servicesPage, withdrawalsPage, catalogPage, eventsPage)) open(profilesPage)
+                        if (page !in listOf(usersPage, profilesPage, payPage, servicesPage, withdrawalsPage, catalogPage, eventsPage, libraryPage)) open(profilesPage)
                     }
                 }) {
                     if (page == menuPage) Icon(pageIcon(panelPage), panelPage)
@@ -158,7 +162,7 @@ private fun Hub() {
         }
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
-            savedPages.SaveableStateProvider(page) {
+            savedPages.SaveableStateProvider("${demo.cloud.user}:$page") {
                 if (page == panelPage) Panel(panel) { next ->
                     panel = next
                     prefs.edit { putString("panel", next.joinToString("|")) }

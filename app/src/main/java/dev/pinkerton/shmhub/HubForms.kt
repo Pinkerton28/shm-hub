@@ -154,7 +154,7 @@ internal fun HubField(
 @Composable
 internal fun Field(title: String, value: String, number: Boolean = true, change: (String) -> Unit) {
     val decimal = title in listOf("Стоимость", "Цена", "Период услуги")
-    val code = title in listOf("Settings", "Конфигурация", "Настройки", "Исходный код", "Команда *")
+    val code = title in listOf("Settings", "Конфигурация", "Настройки", "Исходный код", "JSON", "Команда *")
     HubField(value, { if (decimal || !number || it.all(Char::isDigit)) change(it) },
         label = title, code = code, singleLine = !code && title != "Описание",
         keyboardOptions = KeyboardOptions(keyboardType = when {
@@ -165,7 +165,7 @@ internal fun Field(title: String, value: String, number: Boolean = true, change:
 }
 
 @Composable
-private fun HubOverlay(
+internal fun HubOverlay(
     title: String, close: () -> Unit, bottom: Boolean, footer: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {

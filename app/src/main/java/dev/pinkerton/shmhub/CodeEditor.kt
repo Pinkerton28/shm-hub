@@ -17,6 +17,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.*
@@ -77,41 +78,15 @@ fun insertSnippet(value: TextFieldValue, left: String, right: String = ""): Text
 }
 
 @Composable
-fun LocalTemplates() {
-    var current by rememberSaveable { mutableStateOf<String?>(null) }
-    var query by rememberSaveable { mutableStateOf("") }
-    val templates = demo.directory.templates.keys.filter { it.contains(query.trim(), true) }
-    Label("Библиотека шаблонов")
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Caption("Локальные · ${templates.size}")
-        Spacer(Modifier.weight(1f))
-        HubAction(onClick = { current = "" }) { Text("Создать шаблон") }
-    }
-    Spacer(Modifier.height(12.dp))
-    HubField(query, { query = it }, leadingIcon = { Icon(Icons.Default.Search, null) },
-        placeholder = { Text("Поиск по названию") })
-    Spacer(Modifier.height(14.dp))
-    Group {
-        if (templates.isEmpty()) Item("Нет данных")
-        templates.forEach { id ->
-            Item(id, demo.directory.syntax[id] ?: languages.first(), icon = pageIcon("Настройки/Шаблоны")) {
-                current = id
-            }
-        }
-    }
-    current?.let { id ->
-        TemplateForm(id, { current = null }) { current = null; query = "" }
-    }
-}
-
-@Composable
 fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) {
     val source = demo.directory.templates[template].orEmpty()
     val syntax = demo.directory.syntax[template] ?: languages.first()
+    val draft = demo.directory.drafts[template]
     var name by rememberSaveable { mutableStateOf(template) }
-    var code by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(source)) }
-    var language by rememberSaveable { mutableStateOf(syntax) }
+    var code by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(draft?.text ?: source)) }
+    var language by rememberSaveable { mutableStateOf(draft?.language ?: syntax) }
     var picker by remember { mutableStateOf(false) }
+    var snippets by remember { mutableStateOf(false) }
     var discard by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val undo = remember { mutableStateListOf<TextFieldValue>() }
@@ -128,12 +103,10 @@ fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) 
     }
     fun save() {
         val id = name.trim()
-        if (id.isEmpty()) { error = "Введите ID шаблона"; return }
+        if (!validTemplatePath(id)) { error = "Укажите имя или каталог/имя без расширения"; return }
         if (template.isEmpty() && id in demo.directory.templates) { error = "Шаблон уже существует"; return }
-        demo.directory = demo.directory.copy(
-            templates = demo.directory.templates + (id to code.text),
-            syntax = demo.directory.syntax + (id to language)
-        )
+        demo.directory = demo.directory.write(id,
+            Document(code.text, language, demo.directory.metadata[id] ?: TemplateMeta()))
         onSave(id)
     }
     HubWindow(::leave) {
@@ -163,6 +136,9 @@ fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) 
                 Row(Modifier.weight(1f).clickable { picker = true }.padding(vertical = 12.dp)) {
                     Text(language, color = codeMuted, fontSize = 14.sp)
                     Icon(Icons.Default.ArrowDropDown, "Подсветка", tint = codeMuted)
+                }
+                if (language == defaultSyntax) TextButton(onClick = { snippets = true }) {
+                    Text("Сниппеты", color = codeAccent, fontSize = 13.sp)
                 }
                 IconButton(enabled = undo.isNotEmpty(), onClick = {
                     redo.add(code)
@@ -215,7 +191,47 @@ fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) 
             }
         }
     }
+    if (snippets) SnippetPicker({ snippets = false }) { fragment ->
+        val start = code.selection.min
+        val updated = code.text.replaceRange(start, code.selection.max, fragment)
+        update(TextFieldValue(updated, TextRange(start + fragment.length)))
+        snippets = false
+    }
     if (picker) ChoiceSheet("Подсветка", language, languages, { it }, { picker = false }) { language = it }
-    if (discard) Form("Несохранённые изменения", "Закрыть без сохранения", { discard = false }, close,
-        bottom = true) { Text(name.ifBlank { "Новый шаблон" }) }
+    if (discard) Form("Несохранённые изменения", "Закрыть без сохранения", { discard = false }, {
+        demo.directory = demo.directory.copy(drafts = demo.directory.drafts - template)
+        close()
+    }, bottom = true) {
+        Text(name.ifBlank { "Новый шаблон" })
+        if (template.isNotEmpty()) HubAction(onClick = {
+            demo.directory = demo.directory.copy(drafts = demo.directory.drafts +
+                (template to Document(code.text, language)))
+            close()
+        }, secondary = true) { Text("Сохранить черновик") }
+    }
+}
+
+@Composable
+private fun SnippetPicker(close: () -> Unit, select: (String) -> Unit) {
+    val context = LocalContext.current
+    val options = remember {
+        val array = org.json.JSONArray(context.assets.open("tt-snippets.json").bufferedReader().use { it.readText() })
+        (0 until array.length()).map {
+            val row = array.getJSONArray(it)
+            row.getString(0) to row.getString(1)
+        }
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    var limit by rememberSaveable(query) { mutableIntStateOf(30) }
+    val shown = options.filter { it.first.contains(query.trim(), true) || it.second.contains(query.trim(), true) }
+    HubOverlay("TT Сниппеты", close, true) {
+        HubField(query, { query = it }, placeholder = { Text("Поиск") })
+        Caption("Найдено: ${shown.size}")
+        Group {
+            shown.take(limit).forEach { (name, body) ->
+                Item(name, if (body == name) "" else body.take(100)) { select(body) }
+            }
+        }
+        if (shown.size > limit) TextButton(onClick = { limit += 30 }) { Text("Показать еще") }
+    }
 }

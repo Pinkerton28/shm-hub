@@ -1,0 +1,1298 @@
+[
+ [
+  "block",
+  "{{ BLOCK name }}\n   block...\n{{ END }}\n"
+ ],
+ [
+  "call",
+  "{{ CALL expr }}\n"
+ ],
+ [
+  "def",
+  "{{ DEFAULT var = expr }}\n"
+ ],
+ [
+  "end",
+  "{{ END }}\n"
+ ],
+ [
+  "{{ end}}",
+  "{{ END"
+ ],
+ [
+  "for",
+  "{{ FOR item IN list... }}\n   block...\n{{ END }}\n"
+ ],
+ [
+  "{{ for}}",
+  "{{ FOR item IN list... }}\n   block...\n{{ END "
+ ],
+ [
+  "{{for}}",
+  "{{ FOR item IN list... }}\n   block...\n{{ END "
+ ],
+ [
+  "get",
+  "{{ GET expr }}\n"
+ ],
+ [
+  "ifelse",
+  "{{ IF expr }}\n   block...\n{{ ELSE }}\n   block...\n{{ END }}\n"
+ ],
+ [
+  "ifs",
+  "{{ IF expr }}\n   block...\n{{ ELSIF expr }}\n   block...\n{{ ELSE }}\n   block...\n{{ END }}\n"
+ ],
+ [
+  "ifelsif",
+  "{{ IF expr }}\n   block...\n{{ ELSIF expr }}\n   block...\n{{ END }}\n"
+ ],
+ [
+  "if",
+  "{{ IF expr }}\n   block...\n{{ END }}\n"
+ ],
+ [
+  "{{ if}}",
+  "{{ IF expr }}\n   block...\n{{ END "
+ ],
+ [
+  "{{if}}",
+  "{{ IF expr }}\n   block...\n{{ END "
+ ],
+ [
+  "ins",
+  "{{ INSERT template }}\n"
+ ],
+ [
+  "inca",
+  "{{ INCLUDE template args... }}\n"
+ ],
+ [
+  "inc",
+  "{{ INCLUDE template }}\n"
+ ],
+ [
+  "macro",
+  "{{ MACRO name\n         directive\n}}\n"
+ ],
+ [
+  "proca",
+  "{{ PROCESS template args... }}\n"
+ ],
+ [
+  "proc",
+  "{{ PROCESS template }}\n"
+ ],
+ [
+  "set",
+  "{{ SET var = expr }}\n"
+ ],
+ [
+  "switch",
+  "{{ SWITCH expr }}\n{{   CASE value1 }}\n          block...\n{{   CASE value2 }}\n          block...\n{{   CASE # default case }}\n          block...\n{{ END }}\n"
+ ],
+ [
+  "use",
+  "{{ USE plugin(args) }}\n"
+ ],
+ [
+  "wrapa",
+  "{{ WRAPPER template args... }}\n   content...\n{{ END }}\n"
+ ],
+ [
+  "wrap",
+  "{{ WRAPPER template }}\n   content...\n{{ END }}\n"
+ ],
+ [
+  "text",
+  "{{ TEXT = BLOCK }}\n   text...\n{{ END #TEXT }}\n"
+ ],
+ [
+  "for us in user.us.items",
+  "{{ FOR us IN user.us.items }}\n   block...\n{{ END }}"
+ ],
+ [
+  "for user in user.items",
+  "{{ FOR user IN user.items }}\n   block...\n{{ END }}"
+ ],
+ [
+  "for us in u.us.items",
+  "{{ FOR us IN u.us.items }}\n   block...\n{{ END }}"
+ ],
+ [
+  "for u in user.items",
+  "{{ FOR u IN user.items }}\n   block...\n{{ END }}"
+ ],
+ [
+  "chunk(size).join(',')",
+  "chunk(size).join(',')"
+ ],
+ [
+  "collapse",
+  "collapse"
+ ],
+ [
+  "defined",
+  "defined"
+ ],
+ [
+  "dquote",
+  "dquote"
+ ],
+ [
+  "hash",
+  "hash"
+ ],
+ [
+  "lcfirst",
+  "lcfirst"
+ ],
+ [
+  "length",
+  "length"
+ ],
+ [
+  "empty",
+  "empty"
+ ],
+ [
+  "lower",
+  "lower"
+ ],
+ [
+  "match('pattern')",
+  "match('pattern')"
+ ],
+ [
+  "repeat(number_of_times)",
+  "repeat(number_of_times)"
+ ],
+ [
+  "replace('pattern', 'string')",
+  "replace('pattern', 'string')"
+ ],
+ [
+  "remove('pattern')",
+  "remove('pattern')"
+ ],
+ [
+  "search('pattern')",
+  "search('pattern')"
+ ],
+ [
+  "size",
+  "size"
+ ],
+ [
+  "split(':')",
+  "split(':')"
+ ],
+ [
+  "substr(offset, length, replacement)",
+  "substr(offset, length, 'string')"
+ ],
+ [
+  "squote",
+  "squote"
+ ],
+ [
+  "trim",
+  "trim"
+ ],
+ [
+  "ucfirst",
+  "ucfirst"
+ ],
+ [
+  "upper",
+  "upper"
+ ],
+ [
+  "keys",
+  "keys"
+ ],
+ [
+  "join(', ')",
+  "join(', ')"
+ ],
+ [
+  "items",
+  "items"
+ ],
+ [
+  "pairs",
+  "pairs"
+ ],
+ [
+  "list",
+  "list"
+ ],
+ [
+  "sort",
+  "sort"
+ ],
+ [
+  "sort()",
+  "sort('key')"
+ ],
+ [
+  "nsort",
+  "nsort"
+ ],
+ [
+  "nsort()",
+  "nsort('key')"
+ ],
+ [
+  "import(hash)",
+  "import(hash)"
+ ],
+ [
+  "defined(somekey)",
+  "defined('somekey')"
+ ],
+ [
+  "exists(somekey)",
+  "exists('somekey')"
+ ],
+ [
+  "delete('foo', 'bar')",
+  "delete('foo', 'bar')"
+ ],
+ [
+  "first",
+  "first"
+ ],
+ [
+  "first(n)",
+  "first(n)"
+ ],
+ [
+  "last",
+  "last"
+ ],
+ [
+  "last(n)",
+  "last(n)"
+ ],
+ [
+  "max",
+  "max"
+ ],
+ [
+  "reverse",
+  "reverse"
+ ],
+ [
+  "grep('^https:')",
+  "grep('^https:')"
+ ],
+ [
+  "push(item)",
+  "push(foo)"
+ ],
+ [
+  "unshift(item)",
+  "unshift(foo)"
+ ],
+ [
+  "shift",
+  "shift"
+ ],
+ [
+  "pop",
+  "pop"
+ ],
+ [
+  "unique",
+  "unique"
+ ],
+ [
+  "merge(list_two, list_three)",
+  "merge(list_two, list_three)"
+ ],
+ [
+  "slice(from, to)",
+  "slice(from, to)"
+ ],
+ [
+  "splice(offset, length, list)",
+  "splice(offset, length, list)"
+ ],
+ [
+  "item(0)",
+  "item(0)"
+ ],
+ [
+  "user.id()",
+  "user.id(  )"
+ ],
+ [
+  "u.id()",
+  "u.id(  )"
+ ],
+ [
+  "user.id",
+  "user.id "
+ ],
+ [
+  "u.id",
+  "u.id "
+ ],
+ [
+  "user.switch()",
+  "user.switch(  )"
+ ],
+ [
+  "u.switch()",
+  "u.switch(  )"
+ ],
+ [
+  "user.balance",
+  "user.balance"
+ ],
+ [
+  "u.balance",
+  "u.balance"
+ ],
+ [
+  "user.full_name",
+  "user.full_name"
+ ],
+ [
+  "u.full_name",
+  "u.full_name"
+ ],
+ [
+  "user.login",
+  "user.login"
+ ],
+ [
+  "u.login",
+  "u.login"
+ ],
+ [
+  "user.credit",
+  "user.credit"
+ ],
+ [
+  "u.credit",
+  "u.credit"
+ ],
+ [
+  "user.dogovor",
+  "user.dogovor"
+ ],
+ [
+  "u.dogovor",
+  "u.dogovor"
+ ],
+ [
+  "user.settings",
+  "user.settings."
+ ],
+ [
+  "u.settings",
+  "u.settings."
+ ],
+ [
+  "user.get_bonus",
+  "user.get_bonus"
+ ],
+ [
+  "u.get_bonus",
+  "u.get_bonus"
+ ],
+ [
+  "user.income_percent",
+  "user.income_percent"
+ ],
+ [
+  "u.income_percent",
+  "u.income_percent"
+ ],
+ [
+  "user.add_bonus( amount, 'comment' )",
+  "user.add_bonus( amount,'comment' )"
+ ],
+ [
+  "u.add_bonus( amount, 'comment' )",
+  "u.add_bonus( amount,'comment' )"
+ ],
+ [
+  "user.set_settings({ 'key' => value })",
+  "user.set_settings({ 'key' => value })"
+ ],
+ [
+  "u.set_settings({ 'key' => value })",
+  "u.set_settings({ 'key' => value })"
+ ],
+ [
+  "user.gen_session.id",
+  "user.gen_session.id"
+ ],
+ [
+  "u.gen_session.id",
+  "u.gen_session.id"
+ ],
+ [
+  "user.pays",
+  "user.pays"
+ ],
+ [
+  "u.pays",
+  "u.pays"
+ ],
+ [
+  "user.pays.forecast( days = 3, blocked = 0 )",
+  "user.pays.forecast( days = 3, blocked = 0 )"
+ ],
+ [
+  "u.pays.forecast( days = 3, blocked = 0 )",
+  "u.pays.forecast( days = 3, blocked = 0 )"
+ ],
+ [
+  "user.delete",
+  "user.delete "
+ ],
+ [
+  "u.delete",
+  "u.delete "
+ ],
+ [
+  "user.delete(force = 1)",
+  "user.delete( force = 1 )"
+ ],
+ [
+  "u.delete(force = 1)",
+  "u.delete( force = 1 )"
+ ],
+ [
+  "user.partner_id",
+  "user.partner_id"
+ ],
+ [
+  "u.partner_id",
+  "u.partner_id"
+ ],
+ [
+  "user.referrals_count",
+  "user.referrals_count"
+ ],
+ [
+  "u.referrals_count",
+  "u.referrals_count"
+ ],
+ [
+  "user.list_for_api",
+  "user.list_for_api( 'admin', 1)"
+ ],
+ [
+  "u.list_for_api",
+  "u.list_for_api( 'admin', 1)"
+ ],
+ [
+  "user.items",
+  "user.items"
+ ],
+ [
+  "u.items",
+  "u.items"
+ ],
+ [
+  "user.us.items",
+  "user.us.items"
+ ],
+ [
+  "u.us.items",
+  "u.us.items"
+ ],
+ [
+  "user.has_payments",
+  "user.has_payments"
+ ],
+ [
+  "u.has_payments",
+  "u.has_payments"
+ ],
+ [
+  "user.has_withdraws",
+  "user.has_withdraws"
+ ],
+ [
+  "u.has_withdraws",
+  "u.has_withdraws"
+ ],
+ [
+  "user.us.has_services",
+  "user.us.has_services"
+ ],
+ [
+  "u.us.has_services",
+  "u.us.has_services"
+ ],
+ [
+  "user.us.has_services_active",
+  "user.us.has_services_active"
+ ],
+ [
+  "u.us.has_services_active",
+  "u.us.has_services_active"
+ ],
+ [
+  "user.us.has_services_block",
+  "user.us.has_services_block"
+ ],
+ [
+  "u.us.has_services_block",
+  "u.us.has_services_block"
+ ],
+ [
+  "user.us.has_services_unpaid",
+  "user.us.has_services_unpaid"
+ ],
+ [
+  "u.us.has_services_unpaid",
+  "u.us.has_services_unpaid"
+ ],
+ [
+  "user.us.has_services_progress",
+  "user.us.has_services_progress"
+ ],
+ [
+  "u.us.has_services_progress",
+  "u.us.has_services_progress"
+ ],
+ [
+  "user.telegram.profile().send",
+  "user.telegram.profile( 'telegram_bot' ).send( sendMessage = {  } )"
+ ],
+ [
+  "u.telegram.profile().send",
+  "u.telegram.profile( 'telegram_bot' ).send( sendMessage = {  } )"
+ ],
+ [
+  "user.telegram.send",
+  "user.telegram.send( sendMessage = {  } )"
+ ],
+ [
+  "u.telegram.send",
+  "u.telegram.send( sendMessage = {  } )"
+ ],
+ [
+  "user.spool.add( content )",
+  "user.spool.add( content )"
+ ],
+ [
+  "u.spool.add( content )",
+  "u.spool.add( content )"
+ ],
+ [
+  "user.spool.items",
+  "user.spool.items"
+ ],
+ [
+  "u.spool.items",
+  "u.spool.items"
+ ],
+ [
+  "user.make_event()",
+  "user.make_event('EVENT')"
+ ],
+ [
+  "u.make_event()",
+  "user.make_event( 'EVENT' )"
+ ],
+ [
+  "user.comment",
+  "user.comment"
+ ],
+ [
+  "u.comment",
+  "u.comment"
+ ],
+ [
+  "us.id()",
+  "us.id(  )"
+ ],
+ [
+  "us.id",
+  "us.id"
+ ],
+ [
+  "us.name",
+  "us.name"
+ ],
+ [
+  "us.created",
+  "us.created"
+ ],
+ [
+  "us.expire",
+  "us.expire"
+ ],
+ [
+  "us.status",
+  "us.status"
+ ],
+ [
+  "us.status()",
+  "us.status( 'STATUS' )"
+ ],
+ [
+  "us.status_before",
+  "us.status_before"
+ ],
+ [
+  "us.last_event",
+  "us.last_event"
+ ],
+ [
+  "us.service_id",
+  "us.service_id"
+ ],
+ [
+  "us.settings",
+  "us.settings."
+ ],
+ [
+  "us.set_settings({ 'key' => value })",
+  "us.set_settings({ 'key' => value })"
+ ],
+ [
+  "us.set( 'FIELD', 'VALUE' )",
+  "us.set( 'FIELD', 'VALUE' )"
+ ],
+ [
+  "us.child_by_category",
+  "us.child_by_category( CATEGORY )"
+ ],
+ [
+  "us.change( service_id = N, finish_active = 1 )",
+  "us.change( service_id = N, finish_active = 1 )"
+ ],
+ [
+  "us.change( service_id = N, finish_active = 0 )",
+  "us.change( service_id = N, finish_active = 0 )"
+ ],
+ [
+  "us.touch",
+  "us.touch "
+ ],
+ [
+  "us.make_commands_by_event('EVENT')",
+  "us.make_commands_by_event( 'EVENT' )"
+ ],
+ [
+  "us.finish('money_back', 1)",
+  "us.finish( 'money_back', 1 )"
+ ],
+ [
+  "us.finish('money_back', 0)",
+  "us.finish( 'money_back', 0 )"
+ ],
+ [
+  "us.block",
+  "us.block"
+ ],
+ [
+  "us.activate",
+  "us.activate"
+ ],
+ [
+  "us.delete",
+  "us.delete"
+ ],
+ [
+  "us.gen_store_pass",
+  "us.gen_store_pass"
+ ],
+ [
+  "us.parent",
+  "us.parent."
+ ],
+ [
+  "us.top_parent",
+  "us.top_parent."
+ ],
+ [
+  "us.service",
+  "us.service."
+ ],
+ [
+  "us.withdraw",
+  "us.withdraw."
+ ],
+ [
+  "us.withdraw_id",
+  "us.withdraw_id."
+ ],
+ [
+  "us.wd",
+  "us.wd."
+ ],
+ [
+  "us.list_for_api",
+  "us.list_for_api(  )"
+ ],
+ [
+  "us.get_user_id",
+  "us.get_user_id"
+ ],
+ [
+  "us.is_paid",
+  "us.is_paid"
+ ],
+ [
+  "us.has_expired",
+  "us.has_expired"
+ ],
+ [
+  "us.auto_bill",
+  "us.auto_bill"
+ ],
+ [
+  "service.id",
+  "service.id"
+ ],
+ [
+  "service.id()",
+  "service.id(  )"
+ ],
+ [
+  "service.name",
+  "service.name"
+ ],
+ [
+  "service.cost",
+  "service.cost"
+ ],
+ [
+  "service.period",
+  "service.period"
+ ],
+ [
+  "service.category",
+  "service.category"
+ ],
+ [
+  "service.server",
+  "service.server"
+ ],
+ [
+  "service.id(N).name",
+  "service.id(N).name"
+ ],
+ [
+  "service.id(N).FIELD",
+  "service.id( N ).FIELD"
+ ],
+ [
+  "service.api_price_list",
+  "service.api_price_list(  )"
+ ],
+ [
+  "service.settings",
+  "service.settings"
+ ],
+ [
+  "service.set_settings({ 'key' => value })",
+  "service.set_settings({ 'key' => value })"
+ ],
+ [
+  "service.withdraw",
+  "service.withdraw."
+ ],
+ [
+  "service.create_for_api( 'service_id', N, 'check_allow_to_order', 1 )",
+  "service.create_for_api( 'service_id', N, 'check_allow_to_order', 1 )"
+ ],
+ [
+  "service.list_for_api",
+  "service.list_for_api()"
+ ],
+ [
+  "wd.id",
+  "wd.id"
+ ],
+ [
+  "wd.id()",
+  "wd.id(  )"
+ ],
+ [
+  "wd.create_date",
+  "wd.create_date"
+ ],
+ [
+  "wd.withdraw_date",
+  "wd.withdraw_date"
+ ],
+ [
+  "wd.cost",
+  "wd.cost"
+ ],
+ [
+  "wd.discount",
+  "wd.discount"
+ ],
+ [
+  "wd.bonus",
+  "wd.bonus"
+ ],
+ [
+  "wd.months",
+  "wd.months"
+ ],
+ [
+  "wd.total",
+  "wd.total"
+ ],
+ [
+  "wd.service_id",
+  "wd.service_id"
+ ],
+ [
+  "wd.user_service_id",
+  "wd.user_service_id"
+ ],
+ [
+  "wd.qnt",
+  "wd.qnt"
+ ],
+ [
+  "wd.paid",
+  "wd.paid"
+ ],
+ [
+  "wd.unpaid",
+  "wd.unpaid"
+ ],
+ [
+  "wd.list_for_api",
+  "wd.list_for_api(  )"
+ ],
+ [
+  "pay.id",
+  "pay.id"
+ ],
+ [
+  "pay.id()",
+  "pay.id(  )"
+ ],
+ [
+  "pay.date",
+  "pay.date"
+ ],
+ [
+  "pay.money",
+  "pay.money "
+ ],
+ [
+  "pay.pay_system_id",
+  "pay.pay_system_id"
+ ],
+ [
+  "pay.comment",
+  "pay.comment"
+ ],
+ [
+  "pay.last",
+  "pay.last"
+ ],
+ [
+  "pay.forecast( days = 3, blocked = 0 )",
+  "pay.forecast( days = 3, blocked = 0 )"
+ ],
+ [
+  "pay.paysystems",
+  "pay.paysystems"
+ ],
+ [
+  "pay.list_for_api",
+  "pay.list_for_api(  )"
+ ],
+ [
+  "bonus.list_for_api",
+  "bonus.list_for_api(  )"
+ ],
+ [
+  "sg.id",
+  "sg.id"
+ ],
+ [
+  "sg.id()",
+  "sg.id(  )"
+ ],
+ [
+  "sg.name",
+  "sg.name"
+ ],
+ [
+  "sg.type",
+  "sg.type"
+ ],
+ [
+  "sg.transport",
+  "sg.transport"
+ ],
+ [
+  "sg.settings",
+  "sg.settings"
+ ],
+ [
+  "sg.set_settings({ 'key' => value })",
+  "sg.set_settings({ 'key' => value })"
+ ],
+ [
+  "sg.list_for_api",
+  "sg.list_for_api(  )"
+ ],
+ [
+  "server.server_id",
+  "server.server_id"
+ ],
+ [
+  "server.id()",
+  "server.id(  )"
+ ],
+ [
+  "server.name",
+  "server.name"
+ ],
+ [
+  "server.host",
+  "server.host"
+ ],
+ [
+  "server.transport",
+  "server.transport"
+ ],
+ [
+  "server.settings",
+  "server.settings"
+ ],
+ [
+  "server.settings.template_id",
+  "server.settings.template_id"
+ ],
+ [
+  "server.settings.max_services",
+  "server.settings.max_services"
+ ],
+ [
+  "server.settings.key_id",
+  "server.settings.key_id"
+ ],
+ [
+  "server.set_settings({ 'key' => value })",
+  "server.set_settings({ 'key' => value })"
+ ],
+ [
+  "server.group",
+  "server.group"
+ ],
+ [
+  "server.services_count",
+  "server.services_count"
+ ],
+ [
+  "server.weight",
+  "server.weight"
+ ],
+ [
+  "server.enabled",
+  "server.enabled"
+ ],
+ [
+  "server.servers_by_group_id()",
+  "server.servers_by_group_id(  )"
+ ],
+ [
+  "list_for_api()",
+  "list_for_api(  )"
+ ],
+ [
+  "spool.id",
+  "spool.id"
+ ],
+ [
+  "spool.id()",
+  "spool.id(id)"
+ ],
+ [
+  "spool.created",
+  "spool.created"
+ ],
+ [
+  "spool.executed",
+  "spool.executed"
+ ],
+ [
+  "spool.status",
+  "spool.status"
+ ],
+ [
+  "spool.settings",
+  "spool.settings"
+ ],
+ [
+  "spool.settings.template_id",
+  "spool.settings.template_id"
+ ],
+ [
+  "spool.settings.user_id",
+  "spool.settings.user_id"
+ ],
+ [
+  "spool.delayed",
+  "spool.delayed"
+ ],
+ [
+  "spool.user_service_id",
+  "spool.user_service_id"
+ ],
+ [
+  "spool.event",
+  "spool.event"
+ ],
+ [
+  "spool.event.kind",
+  "spool.event.kind"
+ ],
+ [
+  "spool.event.period",
+  "spool.event.period"
+ ],
+ [
+  "spool.event.method",
+  "spool.event.method"
+ ],
+ [
+  "spool.event.title",
+  "spool.event.title"
+ ],
+ [
+  "spool.event.server_gid",
+  "spool.event.server_gid"
+ ],
+ [
+  "spool.response",
+  "spool.response"
+ ],
+ [
+  "spool.prio",
+  "spool.prio"
+ ],
+ [
+  "spool.user_id",
+  "spool.user_id"
+ ],
+ [
+  "spool.add",
+  "spool.add"
+ ],
+ [
+  "spool.delete",
+  "spool.delete"
+ ],
+ [
+  "config",
+  "config.NAME"
+ ],
+ [
+  "storage.save( NAME, DATA )",
+  "storage.save( NAME, DATA )"
+ ],
+ [
+  "storage.load( NAME )",
+  "storage.load( NAME )"
+ ],
+ [
+  "storage.read( 'name', NAME )",
+  "storage.read( 'name', NAME )"
+ ],
+ [
+  "storage.del( NAME )",
+  "storage.dele( NAME )"
+ ],
+ [
+  "storage.list_for_api",
+  "storage.list_for_api(  )"
+ ],
+ [
+  "tpl.id",
+  "tpl.id"
+ ],
+ [
+  "tpl.id(TEMPLATE).parse( 'usi', USI )",
+  "tpl.id( TEMPLATE ).parse( 'usi', USI )"
+ ],
+ [
+  "tpl.data",
+  "tpl.data"
+ ],
+ [
+  "tpl.settings",
+  "tpl.settings"
+ ],
+ [
+  "task",
+  "task"
+ ],
+ [
+  "task.answer( status = SUCCESS, msg = 'string' )",
+  "task.answer( status = SUCCESS, msg = 'string' )"
+ ],
+ [
+  "telegram.bot( TEMPLATE, CMD, ARGS )",
+  "telegram.bot( TEMPLATE, CMD, ARGS )"
+ ],
+ [
+  "answerCallbackQuery",
+  "{{ tg_api( \"answerCallbackQuery\" = {\n     \"show_alert\" = \"true\"\n     \"callback_query_id\" = callback_query.id\n     \"text\" = \"TEXT\"\n  })\n}}"
+ ],
+ [
+  "deleteMessage",
+  "{{ tg_api( deleteMessage = { message_id = message.message_id } ) }}"
+ ],
+ [
+  "editMessageText",
+  "{{ tg_api( \"editMessageText\" = {\n    \"message_id\" = message.message_id\n    \"parse_mode\" = \"HTML\"\n    \"disable_notification\" = \"true\"\n    \"text\" = \"TEXT\"\n    \"reply_markup\" = {\n        \"inline_keyboard\" = [\n            [{\n               \"text\" = \"button1_text\"\n               \"callback_data\" = \"button1_cb\"\n            }]\n            [{\n                \"text\" = \"button2_text\"\n                \"callback_data\" = \"button2_cb\"\n            }]\n        ]}\n   })\n}}"
+ ],
+ [
+  "sendMessage",
+  "{{ tg_api( \"sendMessage\" = {\n    \"parse_mode\" = \"HTML\"\n    \"text\" = \"TEXT\"\n    \"reply_markup\" = {\n        \"inline_keyboard\" = [\n            [{\n               \"text\" = \"button1_text\"\n               \"callback_data\" = \"button1_cb\"\n            }]\n            [{\n                \"text\" = \"button2_text\"\n                \"callback_data\" = \"button2_cb\"\n            }]\n        ]}\n   })\n}}"
+ ],
+ [
+  "misc.uuid_gen",
+  "misc.uuid_gen"
+ ],
+ [
+  "misc.passgen(N)",
+  "misc.passgen(10)"
+ ],
+ [
+  "misc.string_to_utime()",
+  "misc.string_to_utime(string)"
+ ],
+ [
+  "misc.utime_to_string()",
+  "misc.utime_to_string(timestamp)"
+ ],
+ [
+  "misc.add_date_time()",
+  "misc.add_date_time(created, day = 1)"
+ ],
+ [
+  "misc.now",
+  "misc.now"
+ ],
+ [
+  "misc.start_of_month()",
+  "misc.start_of_month(date)"
+ ],
+ [
+  "misc.end_of_month()",
+  "misc.end_of_month(date)"
+ ],
+ [
+  "misc.days_in_months()",
+  "misc.days_in_months(date)"
+ ],
+ [
+  "misc.parse_period()",
+  "misc.parse_period(1.2203).months"
+ ],
+ [
+  "misc.parse_date()",
+  "misc.parse_date(date).month"
+ ],
+ [
+  "misc.html_escape()",
+  "misc.html_escape(str)"
+ ],
+ [
+  "misc.format_time_diff()",
+  "misc.format_time_diff(us.expire)"
+ ],
+ [
+  "fromJson( data )",
+  "fromJson( data )"
+ ],
+ [
+  "toJson()",
+  "toJson(  )"
+ ],
+ [
+  "fromBase64Url( 'Base64Url' )",
+  "fromBase64Url( 'Base64Url' )"
+ ],
+ [
+  "toBase64Url( 'string' )",
+  "toBase64Url( 'string' )"
+ ],
+ [
+  "dump(var)",
+  "dump( data )"
+ ],
+ [
+  "request.headers",
+  "request.headers"
+ ],
+ [
+  "request.params",
+  "request.params"
+ ],
+ [
+  "filter( key = value )",
+  "filter( key = value )"
+ ],
+ [
+  "where = { key = value }",
+  "where = { key = value }"
+ ],
+ [
+  "toQueryString()",
+  "toQueryString(  )"
+ ],
+ [
+  "event_name",
+  "event_name"
+ ],
+ [
+  "list_for_api",
+  "list_for_api()"
+ ],
+ [
+  "http.get()",
+  "http.get( 'URL', 'headers',headers )"
+ ],
+ [
+  "http.post()",
+  "http.post( 'URL', 'content_type','application/json', 'headers',headers, 'content',content )"
+ ],
+ [
+  "http.put()",
+  "http.put( 'URL', 'content_type','application/json', 'headers',headers, 'content',content )"
+ ],
+ [
+  "http.delete()",
+  "http.delete( 'URL', 'content_type','application/json', 'headers',headers, 'content',content )"
+ ],
+ [
+  "http.patch()",
+  "http.patch( 'URL', 'content_type','application/json', 'headers',headers, 'content',content )"
+ ],
+ [
+  "http.options()",
+  "http.options( 'URL' )"
+ ],
+ [
+  "comment",
+  "{{# comment }}"
+ ],
+ [
+  "set( 'FIELD', 'VALUE' )",
+  "set( 'FIELD', 'VALUE' )"
+ ]
+]

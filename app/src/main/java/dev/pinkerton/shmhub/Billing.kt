@@ -37,13 +37,17 @@ class Billing(
     val tasks: List<Task>,
     ledger: ServiceLedger = ServiceLedger()
 ) {
-    var directory by mutableStateOf(CatalogState())
-    var ledger by mutableStateOf(ledger)
-        private set
+    var cloud by mutableStateOf(demoCloud())
+    var directory: CatalogState
+        get() = cloud.local
+        set(value) { cloud = cloud.withLocal(value) }
+    private val initialLedger = ledger
+    private var ledgers by mutableStateOf(emptyMap<String, ServiceLedger>())
+    val ledger: ServiceLedger get() = ledgers[cloud.user] ?: initialLedger
 
     fun applyDemo(change: ServiceLedger) {
         require(change.services.all { it.userId in byId })
-        this.ledger = change
+        ledgers = ledgers + (cloud.user to change)
     }
 
     private val byId = users.associateBy { it.id }
@@ -175,6 +179,7 @@ fun panelSelection(page: String, panel: List<String>): String {
         page.startsWith("user:") -> profilesPage
         page.startsWith("owned:") || page.startsWith("account:") -> accountsPage
         page.startsWith("payment:") -> payPage
+        page.startsWith("local:") || page.startsWith("published:") -> libraryPage
         page.startsWith("event:") -> eventsPage
         page.startsWith("tariff:") -> catalogPage
         page.startsWith("service:") -> servicesPage

@@ -1,0 +1,2234 @@
+[
+ {
+  "name": "aaio",
+  "title": "Aaio",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "merchant_id",
+    "type": "text",
+    "label": "Merchant ID",
+    "required": true
+   },
+   {
+    "name": "secret",
+    "type": "text",
+    "label": "Secret Key #1",
+    "required": true
+   },
+   {
+    "name": "secret2",
+    "type": "text",
+    "label": "Secret Key #2",
+    "required": true
+   },
+   {
+    "name": "currency",
+    "type": "select",
+    "label": "Валюта",
+    "required": true,
+    "options": [
+     {
+      "label": "RUB (Рубли)",
+      "value": "RUB"
+     },
+     {
+      "label": "USD (Доллары)",
+      "value": "USD"
+     },
+     {
+      "label": "EUR (Евро)",
+      "value": "EUR"
+     }
+    ]
+   },
+   {
+    "name": "lang",
+    "type": "select",
+    "label": "Язык интерфейса для клиента",
+    "required": false,
+    "options": [
+     {
+      "label": "Русский",
+      "value": "ru"
+     },
+     {
+      "label": "English",
+      "value": "en"
+     }
+    ]
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание платежа",
+    "required": false
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": false,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "cryptocloud",
+  "title": "CryptoCloud",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "api_key",
+    "type": "text",
+    "label": "API Key",
+    "required": true
+   },
+   {
+    "name": "shop_id",
+    "type": "text",
+    "label": "Shop ID",
+    "required": true
+   },
+   {
+    "name": "secret_key",
+    "type": "text",
+    "label": "Secret Key",
+    "required": true
+   },
+   {
+    "name": "currency",
+    "type": "select",
+    "label": "Валюта",
+    "required": true,
+    "options": [
+     {
+      "label": "USD (Доллар США)",
+      "value": "USD"
+     },
+     {
+      "label": "EUR (Евро)",
+      "value": "EUR"
+     },
+     {
+      "label": "GBP (Фунт стерлингов)",
+      "value": "GBP"
+     },
+     {
+      "label": "JPY (Японская иена)",
+      "value": "JPY"
+     },
+     {
+      "label": "CNY (Китайский юань)",
+      "value": "CNY"
+     },
+     {
+      "label": "RUB (Российский рубль)",
+      "value": "RUB"
+     },
+     {
+      "label": "INR (Индийская рупия)",
+      "value": "INR"
+     },
+     {
+      "label": "AUD (Австралийский доллар)",
+      "value": "AUD"
+     },
+     {
+      "label": "CAD (Канадский доллар)",
+      "value": "CAD"
+     },
+     {
+      "label": "SGD (Сингапурский доллар)",
+      "value": "SGD"
+     },
+     {
+      "label": "HKD (Гонконгский доллар)",
+      "value": "HKD"
+     },
+     {
+      "label": "TRY (Турецкая лира)",
+      "value": "TRY"
+     },
+     {
+      "label": "AED (Дирхам ОАЭ)",
+      "value": "AED"
+     },
+     {
+      "label": "THB (Тайский бат)",
+      "value": "THB"
+     },
+     {
+      "label": "MYR (Малайзийский ринггит)",
+      "value": "MYR"
+     },
+     {
+      "label": "PHP (Филиппинское песо)",
+      "value": "PHP"
+     },
+     {
+      "label": "IDR (Индонезийская рупия)",
+      "value": "IDR"
+     },
+     {
+      "label": "VND (Вьетнамский донг)",
+      "value": "VND"
+     },
+     {
+      "label": "KZT (Казахстанский тенге)",
+      "value": "KZT"
+     },
+     {
+      "label": "UAH (Украинская гривна)",
+      "value": "UAH"
+     },
+     {
+      "label": "BYN (Белорусский рубль)",
+      "value": "BYN"
+     },
+     {
+      "label": "UZS (Узбекский сум)",
+      "value": "UZS"
+     },
+     {
+      "label": "KGS (Киргизский сом)",
+      "value": "KGS"
+     },
+     {
+      "label": "AMD (Армянский драм)",
+      "value": "AMD"
+     },
+     {
+      "label": "AZN (Азербайджанский манат)",
+      "value": "AZN"
+     }
+    ]
+   },
+   {
+    "name": "hours",
+    "type": "select",
+    "label": "Время действия ссылки на оплату (в часах)",
+    "required": true,
+    "options": [
+     {
+      "label": "3 часа",
+      "value": 3
+     },
+     {
+      "label": "6 часов",
+      "value": 6
+     },
+     {
+      "label": "12 часов",
+      "value": 12
+     },
+     {
+      "label": "24 часа",
+      "value": 24
+     }
+    ]
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "cryptomus",
+  "title": "Cryptomus",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "merchant",
+    "type": "text",
+    "label": "Merchant ID",
+    "required": true
+   },
+   {
+    "name": "api_key",
+    "type": "text",
+    "label": "API Key",
+    "required": true
+   },
+   {
+    "name": "currency",
+    "type": "select",
+    "label": "Валюта счета",
+    "required": true,
+    "options": [
+     {
+      "label": "USD",
+      "value": "USD"
+     },
+     {
+      "label": "EUR",
+      "value": "EUR"
+     },
+     {
+      "label": "RUB",
+      "value": "RUB"
+     }
+    ]
+   },
+   {
+    "name": "to_currency",
+    "type": "text",
+    "label": "Валюта для конвертации",
+    "required": false
+   },
+   {
+    "name": "course_source",
+    "type": "select",
+    "label": "Сервис, из которого берутся обменные курсы",
+    "required": false,
+    "options": [
+     {
+      "label": "Binance",
+      "value": "Binance"
+     },
+     {
+      "label": "BinanceP2P",
+      "value": "BinanceP2P"
+     },
+     {
+      "label": "Exmo",
+      "value": "Exmo"
+     },
+     {
+      "label": "Kucoin",
+      "value": "Kucoin"
+     }
+    ]
+   },
+   {
+    "name": "url_success",
+    "type": "url",
+    "label": "URL после оплаты",
+    "required": false
+   },
+   {
+    "name": "url_callback",
+    "type": "url",
+    "label": "Webhook URL",
+    "required": false
+   },
+   {
+    "name": "lifetime",
+    "type": "number",
+    "label": "Время жизни счета (секунды)",
+    "required": false,
+    "min": 300,
+    "max": 43200
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "cryptopay",
+  "title": "CryptoPay (Crypto Bot)",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "api_key",
+    "type": "text",
+    "label": "API Token",
+    "required": true
+   },
+   {
+    "name": "fiat",
+    "type": "select",
+    "label": "Фиатная валюта",
+    "required": true,
+    "options": [
+     {
+      "label": "USD",
+      "value": "USD"
+     },
+     {
+      "label": "EUR",
+      "value": "EUR"
+     },
+     {
+      "label": "RUB",
+      "value": "RUB"
+     },
+     {
+      "label": "BYN",
+      "value": "BYN"
+     },
+     {
+      "label": "UAH",
+      "value": "UAH"
+     },
+     {
+      "label": "GBP",
+      "value": "GBP"
+     },
+     {
+      "label": "CNY",
+      "value": "CNY"
+     },
+     {
+      "label": "KZT",
+      "value": "KZT"
+     },
+     {
+      "label": "UZS",
+      "value": "UZS"
+     },
+     {
+      "label": "GEL",
+      "value": "GEL"
+     },
+     {
+      "label": "TRY",
+      "value": "TRY"
+     },
+     {
+      "label": "AMD",
+      "value": "AMD"
+     },
+     {
+      "label": "THB",
+      "value": "THB"
+     },
+     {
+      "label": "INR",
+      "value": "INR"
+     },
+     {
+      "label": "BRL",
+      "value": "BRL"
+     },
+     {
+      "label": "IDR",
+      "value": "IDR"
+     },
+     {
+      "label": "AZN",
+      "value": "AZN"
+     },
+     {
+      "label": "AED",
+      "value": "AED"
+     },
+     {
+      "label": "PLN",
+      "value": "PLN"
+     },
+     {
+      "label": "ILS",
+      "value": "ILS"
+     }
+    ]
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание платежа",
+    "required": true
+   },
+   {
+    "name": "paid_btn_name",
+    "type": "select",
+    "label": "Кнопка после оплаты",
+    "required": false,
+    "options": [
+     {
+      "label": "Посмотреть товар",
+      "value": "viewItem"
+     },
+     {
+      "label": "Открыть канал",
+      "value": "openChannel"
+     },
+     {
+      "label": "Открыть бота",
+      "value": "openBot"
+     },
+     {
+      "label": "Callback",
+      "value": "callback"
+     }
+    ]
+   },
+   {
+    "name": "paid_btn_url",
+    "type": "url",
+    "label": "URL кнопки после оплаты",
+    "required": true
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "freekassa",
+  "title": "FreeKassa",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "merchant_id",
+    "type": "text",
+    "label": "Merchant ID",
+    "required": true
+   },
+   {
+    "name": "secret_word_1",
+    "type": "text",
+    "label": "Секретное слово 1",
+    "required": true
+   },
+   {
+    "name": "secret_word_2",
+    "type": "text",
+    "label": "Секретное слово 2",
+    "required": true
+   },
+   {
+    "name": "currency",
+    "type": "select",
+    "label": "Валюта",
+    "required": false,
+    "options": [
+     {
+      "label": "RUB (Рубли)",
+      "value": "RUB"
+     },
+     {
+      "label": "USD (Доллары)",
+      "value": "USD"
+     },
+     {
+      "label": "EUR (Евро)",
+      "value": "EUR"
+     },
+     {
+      "label": "UAH (Гривны)",
+      "value": "UAH"
+     },
+     {
+      "label": "KZT (Тенге)",
+      "value": "KZT"
+     }
+    ]
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "heleket",
+  "title": "Heleket",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "api_key",
+    "type": "text",
+    "label": "API Key",
+    "required": true
+   },
+   {
+    "name": "merchant",
+    "type": "text",
+    "label": "Merchant UUID",
+    "required": true
+   },
+   {
+    "name": "url_return",
+    "type": "url",
+    "label": "URL возврата",
+    "required": true
+   },
+   {
+    "name": "currency",
+    "type": "text",
+    "label": "Код валюты",
+    "required": false
+   },
+   {
+    "name": "network",
+    "type": "text",
+    "label": "Сетевой код блокчейна",
+    "required": false
+   },
+   {
+    "name": "course_source",
+    "type": "select",
+    "label": "Источник обменных курсов",
+    "required": false,
+    "options": [
+     {
+      "label": "Binance",
+      "value": "Binance"
+     },
+     {
+      "label": "BinanceP2P",
+      "value": "BinanceP2P"
+     },
+     {
+      "label": "Exmo",
+      "value": "Exmo"
+     },
+     {
+      "label": "Kucoin",
+      "value": "Kucoin"
+     }
+    ]
+   },
+   {
+    "name": "to_currency",
+    "type": "text",
+    "label": "Целевая криптовалюта",
+    "required": false
+   },
+   {
+    "name": "lifetime",
+    "type": "number",
+    "label": "Время жизни счета (секунды)",
+    "required": false,
+    "min": 300
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "lifepaysbp",
+  "title": "Life Pay (СБП)",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "login",
+    "type": "text",
+    "label": "Логин",
+    "required": true
+   },
+   {
+    "name": "apikey",
+    "type": "text",
+    "label": "API Key",
+    "required": true
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "pally",
+  "title": "Pally",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "api_token",
+    "type": "text",
+    "label": "API Token",
+    "required": true
+   },
+   {
+    "name": "shop_id",
+    "type": "text",
+    "label": "Shop ID",
+    "required": true
+   },
+   {
+    "name": "currency",
+    "type": "select",
+    "label": "Валюта",
+    "required": false,
+    "options": [
+     {
+      "label": "RUB",
+      "value": "RUB"
+     },
+     {
+      "label": "USD",
+      "value": "USD"
+     },
+     {
+      "label": "EUR",
+      "value": "EUR"
+     }
+    ]
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание платежа",
+    "required": false
+   },
+   {
+    "name": "success_url",
+    "type": "url",
+    "label": "Success URL",
+    "required": false
+   },
+   {
+    "name": "fail_url",
+    "type": "url",
+    "label": "Fail URL",
+    "required": false
+   },
+   {
+    "name": "return_url",
+    "type": "url",
+    "label": "Return URL",
+    "required": false
+   },
+   {
+    "name": "payment_method",
+    "type": "select",
+    "label": "Способ оплаты",
+    "required": false,
+    "options": [
+     {
+      "label": "Выбор клиента",
+      "value": ""
+     },
+     {
+      "label": "Банковская карта",
+      "value": "BANK_CARD"
+     },
+     {
+      "label": "СБП",
+      "value": "SBP"
+     }
+    ]
+   },
+   {
+    "name": "ttl",
+    "type": "number",
+    "label": "Время жизни счета (сек)",
+    "required": false,
+    "min": 60
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "pikepay",
+  "title": "Pike Payments",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "project_id",
+    "type": "text",
+    "label": "Project ID",
+    "required": true
+   },
+   {
+    "name": "private_key_content",
+    "type": "text",
+    "label": "Private Key",
+    "required": true
+   },
+   {
+    "name": "demo",
+    "type": "checkbox",
+    "label": "Демо режим"
+   },
+   {
+    "name": "webhook_url",
+    "type": "url",
+    "label": "Webhook URL",
+    "required": false
+   },
+   {
+    "name": "currency",
+    "type": "select",
+    "label": "Валюта",
+    "required": false,
+    "options": [
+     {
+      "label": "RUB (Рубли)",
+      "value": "rub"
+     },
+     {
+      "label": "EUR (Евро)",
+      "value": "eur"
+     }
+    ]
+   },
+   {
+    "name": "customer_email",
+    "type": "email",
+    "label": "Email клиента по умолчанию",
+    "required": false
+   },
+   {
+    "name": "show_recurrent",
+    "type": "checkbox",
+    "label": "Включить рекуррентные платежи"
+   },
+   {
+    "name": "return_url",
+    "type": "url",
+    "label": "URL возврата",
+    "required": false
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "platega",
+  "title": "Platega",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание платежа",
+    "required": true
+   },
+   {
+    "name": "api_key",
+    "type": "text",
+    "label": "API ключ",
+    "required": true
+   },
+   {
+    "name": "merchant_id",
+    "type": "text",
+    "label": "ID мерчанта",
+    "required": true
+   },
+   {
+    "name": "currency",
+    "type": "select",
+    "label": "Валюта",
+    "required": true,
+    "options": [
+     {
+      "label": "RUB (Рубли)",
+      "value": "RUB"
+     },
+     {
+      "label": "USD (Доллары)",
+      "value": "USD"
+     }
+    ]
+   },
+   {
+    "name": "paymentMethod",
+    "type": "select",
+    "label": "Способ оплаты",
+    "required": true,
+    "options": [
+     {
+      "label": "СБП QR",
+      "value": 2
+     },
+     {
+      "label": "ЕРИП",
+      "value": 3
+     },
+     {
+      "label": "Карточный эквайринг",
+      "value": 11
+     },
+     {
+      "label": "Международная оплата",
+      "value": 12
+     },
+     {
+      "label": "Криптовалюта",
+      "value": 13
+     },
+     {
+      "label": "Sberpay",
+      "value": 14
+     }
+    ]
+   },
+   {
+    "name": "return_url",
+    "type": "url",
+    "label": "URL возврата",
+    "required": true
+   },
+   {
+    "name": "fail_url",
+    "type": "url",
+    "label": "URL возврата при ошибке",
+    "required": true
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "robokassa",
+  "title": "Robokassa",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "merchant_login",
+    "type": "text",
+    "label": "Merchant Login",
+    "required": true
+   },
+   {
+    "name": "password_1",
+    "type": "text",
+    "label": "Пароль #1",
+    "required": true
+   },
+   {
+    "name": "password_2",
+    "type": "text",
+    "label": "Пароль #2",
+    "required": true
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание платежа",
+    "required": false
+   },
+   {
+    "name": "reciept_name",
+    "type": "text",
+    "label": "Название в чеке",
+    "required": false
+   },
+   {
+    "name": "tax",
+    "type": "select",
+    "label": "Ставка НДС",
+    "required": false,
+    "options": [
+     {
+      "label": "Без НДС",
+      "value": "none"
+     },
+     {
+      "label": "НДС 0%",
+      "value": "vat0"
+     },
+     {
+      "label": "НДС 10%",
+      "value": "vat10"
+     },
+     {
+      "label": "НДС 10/110",
+      "value": "vat110"
+     },
+     {
+      "label": "НДС 20%",
+      "value": "vat20"
+     },
+     {
+      "label": "НДС 22%",
+      "value": "vat22"
+     },
+     {
+      "label": "НДС 20/120",
+      "value": "vat120"
+     },
+     {
+      "label": "НДС 22/122",
+      "value": "vat122"
+     },
+     {
+      "label": "НДС 5%",
+      "value": "vat5"
+     },
+     {
+      "label": "НДС 7%",
+      "value": "vat7"
+     },
+     {
+      "label": "НДС 5/105",
+      "value": "vat105"
+     },
+     {
+      "label": "НДС 7/107",
+      "value": "vat107"
+     }
+    ]
+   },
+   {
+    "name": "payment_method",
+    "type": "select",
+    "label": "Способ расчета",
+    "required": false,
+    "options": [
+     {
+      "label": "Предоплата 100%",
+      "value": "full_prepayment"
+     },
+     {
+      "label": "Предоплата",
+      "value": "prepayment"
+     },
+     {
+      "label": "Аванс",
+      "value": "advance"
+     },
+     {
+      "label": "Полный расчёт",
+      "value": "full_payment"
+     },
+     {
+      "label": "Частичный расчёт и кредит",
+      "value": "partial_payment"
+     },
+     {
+      "label": "Передача в кредит",
+      "value": "credit"
+     },
+     {
+      "label": "Оплата кредита",
+      "value": "credit_payment"
+     }
+    ]
+   },
+   {
+    "name": "payment_object",
+    "type": "select",
+    "label": "Предмет расчета",
+    "required": false,
+    "options": [
+     {
+      "label": "Товар",
+      "value": "commodity"
+     },
+     {
+      "label": "Подакцизный товар",
+      "value": "excise"
+     },
+     {
+      "label": "Работа",
+      "value": "job"
+     },
+     {
+      "label": "Услуга",
+      "value": "service"
+     },
+     {
+      "label": "Ставка азартной игры",
+      "value": "gambling_bet"
+     },
+     {
+      "label": "Выигрыш азартной игры",
+      "value": "gambling_prize"
+     },
+     {
+      "label": "Лотерейный билет",
+      "value": "lottery"
+     },
+     {
+      "label": "Выигрыш лотереи",
+      "value": "lottery_prize"
+     },
+     {
+      "label": "Результаты интеллектуальной деятельности",
+      "value": "intellectual_activity"
+     },
+     {
+      "label": "Платеж",
+      "value": "payment"
+     },
+     {
+      "label": "Агентское вознаграждение",
+      "value": "agent_commission"
+     },
+     {
+      "label": "Составной предмет расчета",
+      "value": "composite"
+     },
+     {
+      "label": "Курортный сбор",
+      "value": "resort_fee"
+     },
+     {
+      "label": "Иной предмет расчета",
+      "value": "another"
+     },
+     {
+      "label": "Имущественное право",
+      "value": "property_right"
+     },
+     {
+      "label": "Внереализационный доход",
+      "value": "non-operating_gain"
+     },
+     {
+      "label": "Страховые взносы",
+      "value": "insurance_premium"
+     },
+     {
+      "label": "Торговый сбор",
+      "value": "sales_tax"
+     },
+     {
+      "label": "Товар с маркировкой",
+      "value": "tovar_mark"
+     }
+    ]
+   },
+   {
+    "name": "test",
+    "type": "checkbox",
+    "label": "Тестовый режим"
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "srv_customlab_nalog",
+  "title": "ФНС Чеки (SHM Customlab)",
+  "fields": [
+   {
+    "name": "enabled",
+    "type": "checkbox",
+    "label": "Включена"
+   },
+   {
+    "name": "client_token",
+    "type": "text",
+    "label": "Client Token",
+    "required": true
+   },
+   {
+    "name": "inn",
+    "type": "text",
+    "label": "ИНН",
+    "required": true
+   },
+   {
+    "name": "service_name",
+    "type": "text",
+    "label": "Название услуги для чека",
+    "required": true
+   },
+   {
+    "name": "refresh_token",
+    "type": "text",
+    "label": "Refresh Token",
+    "required": true
+   },
+   {
+    "name": "time_zone",
+    "type": "select",
+    "label": "Временная зона",
+    "required": true,
+    "options": [
+     {
+      "label": "+02:00 (Калининград)",
+      "value": "+02:00"
+     },
+     {
+      "label": "+03:00 (Москва)",
+      "value": "+03:00"
+     },
+     {
+      "label": "+04:00 (Самара)",
+      "value": "+04:00"
+     },
+     {
+      "label": "+05:00 (Екатеринбург)",
+      "value": "+05:00"
+     },
+     {
+      "label": "+06:00 (Омск)",
+      "value": "+06:00"
+     },
+     {
+      "label": "+07:00 (Красноярск)",
+      "value": "+07:00"
+     },
+     {
+      "label": "+08:00 (Иркутск)",
+      "value": "+08:00"
+     },
+     {
+      "label": "+09:00 (Якутск)",
+      "value": "+09:00"
+     },
+     {
+      "label": "+10:00 (Владивосток)",
+      "value": "+10:00"
+     },
+     {
+      "label": "+11:00 (Магадан)",
+      "value": "+11:00"
+     },
+     {
+      "label": "+12:00 (Камчатка)",
+      "value": "+12:00"
+     }
+    ]
+   },
+   {
+    "name": "pay_systems",
+    "type": "multiselect",
+    "label": "Название платежной системы",
+    "required": false,
+    "options": [
+     {
+      "label": "ЮKassa",
+      "value": "yookassa"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "tbank",
+  "title": "Т-Банк (Tinkoff)",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "terminal_key",
+    "type": "text",
+    "label": "Terminal Key",
+    "required": true
+   },
+   {
+    "name": "password",
+    "type": "text",
+    "label": "Password",
+    "required": true
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание платежа",
+    "required": false
+   },
+   {
+    "name": "notification_url",
+    "type": "url",
+    "label": "URL уведомлений",
+    "required": false
+   },
+   {
+    "name": "save_payments",
+    "type": "checkbox",
+    "label": "Сохранять карты для рекуррентных платежей"
+   },
+   {
+    "name": "customer_email",
+    "type": "email",
+    "label": "Email по умолчанию",
+    "required": true
+   },
+   {
+    "name": "ffd",
+    "type": "checkbox",
+    "label": "Онлайн-касса (ФФД)"
+   },
+   {
+    "name": "ffd_ver",
+    "type": "select",
+    "label": "Версия ФФД",
+    "required": false,
+    "options": [
+     {
+      "label": "ФФД 1.05",
+      "value": "1.05"
+     },
+     {
+      "label": "ФФД 1.2",
+      "value": "1.2"
+     }
+    ]
+   },
+   {
+    "name": "taxation",
+    "type": "select",
+    "label": "Система налогообложения",
+    "required": false,
+    "options": [
+     {
+      "label": "общая СН",
+      "value": "osn"
+     },
+     {
+      "label": "упрощенная СН (доходы)",
+      "value": "usn_income"
+     },
+     {
+      "label": "упрощенная СН (доходы минус расходы)",
+      "value": "usn_income_outcome"
+     },
+     {
+      "label": "единый сельскохозяйственный налог",
+      "value": "esn"
+     },
+     {
+      "label": "патентная СН",
+      "value": "patent"
+     }
+    ]
+   },
+   {
+    "name": "tax",
+    "type": "select",
+    "label": "Ставка НДС",
+    "required": false,
+    "options": [
+     {
+      "label": "Без НДС",
+      "value": "none"
+     },
+     {
+      "label": "НДС 0%",
+      "value": "vat0"
+     },
+     {
+      "label": "НДС 5%",
+      "value": "vat5"
+     },
+     {
+      "label": "НДС 7%",
+      "value": "vat7"
+     },
+     {
+      "label": "НДС 10%",
+      "value": "vat10"
+     },
+     {
+      "label": "НДС 20%",
+      "value": "vat20"
+     },
+     {
+      "label": "НДС 22% (c 01.01.2026",
+      "value": "vat22"
+     },
+     {
+      "label": "НДС чека по расчетной ставке 5/105%",
+      "value": "vat105"
+     },
+     {
+      "label": "НДС чека по расчетной ставке 7/107%",
+      "value": "vat107"
+     },
+     {
+      "label": "НДС чека по расчетной ставке 10/110%",
+      "value": "vat110"
+     },
+     {
+      "label": "НДС чека по расчетной ставке 20/120%",
+      "value": "vat120"
+     },
+     {
+      "label": "НДС чека по расчетной ставке 22/122% (с 01.01.2026)",
+      "value": "vat122"
+     }
+    ]
+   },
+   {
+    "name": "payment_object",
+    "type": "select",
+    "label": "Предмет расчета",
+    "required": false,
+    "options": [
+     {
+      "label": "Товар",
+      "value": "commodity"
+     },
+     {
+      "label": "Подакцизный товар",
+      "value": "excise"
+     },
+     {
+      "label": "работа",
+      "value": "job"
+     },
+     {
+      "label": "услуга",
+      "value": "service"
+     },
+     {
+      "label": "ставка азартной игры",
+      "value": "gambling_bet"
+     },
+     {
+      "label": "выигрыш азартной игры",
+      "value": "gambling_prize"
+     },
+     {
+      "label": "лотерейный билет",
+      "value": "lottery"
+     },
+     {
+      "label": "выигрыш лотереи",
+      "value": "lottery_prize"
+     },
+     {
+      "label": "предоставление результатов интеллектуальной деятельности",
+      "value": "intellectual_activity"
+     },
+     {
+      "label": "платеж",
+      "value": "payment"
+     },
+     {
+      "label": "агентское вознаграждение",
+      "value": "agent_commission"
+     },
+     {
+      "label": "составной предмет расчета",
+      "value": "composite"
+     },
+     {
+      "label": "иной предмет расчета. Если значение не передано, по умолчанию в онлайн-кассу отправляется признак предмета расчета commodity",
+      "value": "another"
+     }
+    ]
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "telegapay",
+  "title": "Telegapay",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "api_key",
+    "type": "text",
+    "label": "API Key",
+    "required": true
+   },
+   {
+    "name": "test",
+    "type": "checkbox",
+    "label": "Тестовый режим"
+   },
+   {
+    "name": "return_url",
+    "type": "url",
+    "label": "URL возврата",
+    "required": false
+   },
+   {
+    "name": "currency",
+    "type": "select",
+    "label": "Валюта",
+    "required": false,
+    "options": [
+     {
+      "label": "RUB (Рубли)",
+      "value": "RUB"
+     },
+     {
+      "label": "USD (Доллары)",
+      "value": "USD"
+     }
+    ]
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "telegram_stars",
+  "title": "Telegram Stars",
+  "fields": [
+   {
+    "name": "payment_mode",
+    "type": "text",
+    "hidden": 1
+   },
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "profile",
+    "type": "text",
+    "label": "Название профиля (бота) для использования",
+    "required": true
+   },
+   {
+    "name": "title",
+    "type": "text",
+    "label": "Название шапки сообщения об оплате",
+    "required": false
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание платежа",
+    "required": false
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   },
+   {
+    "name": "use_env_proxy",
+    "type": "checkbox",
+    "label": "Использовать системный прокси (HTTPS_PROXY)"
+   },
+   {
+    "name": "proxy",
+    "type": "text",
+    "label": "Прокси URL"
+   }
+  ]
+ },
+ {
+  "name": "tochka",
+  "title": "Точка Банк",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "jwt_token",
+    "type": "text",
+    "label": "JWT Token",
+    "required": true
+   },
+   {
+    "name": "client_id",
+    "type": "text",
+    "label": "Client ID",
+    "required": true
+   },
+   {
+    "name": "customerCode",
+    "type": "text",
+    "label": "Customer Code",
+    "required": true
+   },
+   {
+    "name": "merchantId",
+    "type": "text",
+    "label": "Merchant ID",
+    "required": true
+   },
+   {
+    "name": "redirectUrl",
+    "type": "url",
+    "label": "URL редиректа",
+    "required": true
+   },
+   {
+    "name": "paymentMode",
+    "type": "multiselect",
+    "label": "Способы оплаты",
+    "required": false,
+    "options": [
+     {
+      "label": "СБП",
+      "value": "sbp"
+     },
+     {
+      "label": "Банковская карта",
+      "value": "card"
+     },
+     {
+      "label": "Тинькофф Pay",
+      "value": "tinkoff"
+     },
+     {
+      "label": "Долями",
+      "value": "dolyame"
+     }
+    ]
+   },
+   {
+    "name": "saveCard",
+    "type": "checkbox",
+    "label": "Предложить сохранить карту"
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание платежа",
+    "required": false
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "tribute",
+  "title": "Tribute",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "api_key",
+    "type": "text",
+    "label": "API Key",
+    "required": true
+   },
+   {
+    "name": "donation_url",
+    "type": "url",
+    "label": "URL страницы донатов",
+    "required": true
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": false,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "wata",
+  "title": "Wata",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "access_token",
+    "type": "text",
+    "label": "Access Token",
+    "required": true
+   },
+   {
+    "name": "currency",
+    "type": "select",
+    "label": "Валюта",
+    "required": true,
+    "options": [
+     {
+      "label": "RUB (Рубли)",
+      "value": "RUB"
+     },
+     {
+      "label": "USD (Доллары)",
+      "value": "USD"
+     },
+     {
+      "label": "EUR (Евро)",
+      "value": "EUR"
+     }
+    ]
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание",
+    "required": false
+   },
+   {
+    "name": "hold_percent",
+    "type": "number",
+    "label": "Удерживать от платежа (%)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "success_url",
+    "type": "url",
+    "label": "Success URL",
+    "required": false
+   },
+   {
+    "name": "fail_url",
+    "type": "url",
+    "label": "Fail URL",
+    "required": false
+   },
+   {
+    "name": "lifetime",
+    "type": "number",
+    "label": "Время жизни платежа (минуты)",
+    "required": true,
+    "min": 10,
+    "max": 43200
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "yookassa",
+  "title": "ЮKassa",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "account_id",
+    "type": "text",
+    "label": "Shop ID (Account ID)",
+    "required": true
+   },
+   {
+    "name": "api_key",
+    "type": "text",
+    "label": "Secret Key",
+    "required": true
+   },
+   {
+    "name": "description",
+    "type": "text",
+    "label": "Описание платежа",
+    "required": true
+   },
+   {
+    "name": "customer_email",
+    "type": "email",
+    "label": "Email клиента",
+    "required": true
+   },
+   {
+    "name": "return_url",
+    "type": "url",
+    "label": "URL возврата",
+    "required": true
+   },
+   {
+    "name": "save_payments",
+    "type": "checkbox",
+    "label": "Сохранять карты"
+   },
+   {
+    "name": "allow_recurring",
+    "type": "checkbox",
+    "label": "Разрешить автоплатежи"
+   },
+   {
+    "name": "payment_method_data",
+    "type": "select",
+    "label": "Оплата конкретным способом",
+    "required": false,
+    "options": [
+     {
+      "label": "«Покупки в кредит» от СберБанка",
+      "value": "sber_loan"
+     },
+     {
+      "label": "Баланс телефона",
+      "value": "mobile_balance"
+     },
+     {
+      "label": "Банковская карта",
+      "value": "bank_card"
+     },
+     {
+      "label": "Наличные",
+      "value": "cash"
+     },
+     {
+      "label": "Плати частями",
+      "value": "sber_bnpl"
+     },
+     {
+      "label": "СБП (Система быстрых платежей)",
+      "value": "sbp"
+     },
+     {
+      "label": "СберБанк Бизнес Онлайн",
+      "value": "b2b_sberbank"
+     },
+     {
+      "label": "Электронный сертификат",
+      "value": "electronic_certificate"
+     },
+     {
+      "label": "ЮMoney",
+      "value": "yoo_money"
+     },
+     {
+      "label": "SberPay",
+      "value": "sberbank"
+     },
+     {
+      "label": "T-Pay",
+      "value": "tinkoff_bank"
+     }
+    ]
+   },
+   {
+    "name": "vat_code",
+    "type": "select",
+    "label": "Ставка НДС",
+    "required": false,
+    "options": [
+     {
+      "label": "Без НДС",
+      "value": "1"
+     },
+     {
+      "label": "НДС по ставке 0%",
+      "value": "2"
+     },
+     {
+      "label": "НДС по ставке 10%",
+      "value": "3"
+     },
+     {
+      "label": "НДС по ставке 20%",
+      "value": "4"
+     },
+     {
+      "label": "НДС по расчетной ставке 10/110",
+      "value": "5"
+     },
+     {
+      "label": "НДС по расчетной ставке 20/120",
+      "value": "6"
+     },
+     {
+      "label": "НДС по ставке 5%",
+      "value": "7"
+     },
+     {
+      "label": "НДС по ставке 7%",
+      "value": "8"
+     },
+     {
+      "label": "НДС по расчетной ставке 5/105",
+      "value": "9"
+     },
+     {
+      "label": "НДС по расчетной ставке 7/107",
+      "value": "10"
+     },
+     {
+      "label": "НДС по ставке 22%",
+      "value": "11"
+     },
+     {
+      "label": "НДС по расчетной ставке 22/122",
+      "value": "12"
+     }
+    ]
+   },
+   {
+    "name": "payment_mode",
+    "type": "select",
+    "label": "Признак способа расчета",
+    "required": false,
+    "options": [
+     {
+      "label": "Полная предоплата",
+      "value": "full_prepayment"
+     },
+     {
+      "label": "Частичная предоплата",
+      "value": "partial_prepayment"
+     },
+     {
+      "label": "Аванс",
+      "value": "advance"
+     },
+     {
+      "label": "Полный расчет",
+      "value": "full_payment"
+     },
+     {
+      "label": "Частичный расчет и кредит",
+      "value": "partial_payment"
+     },
+     {
+      "label": "Кредит",
+      "value": "credit"
+     },
+     {
+      "label": "Выплата по кредиту",
+      "value": "credit_payment"
+     }
+    ]
+   },
+   {
+    "name": "payment_subject",
+    "type": "select",
+    "label": "Признак предмета расчета",
+    "required": false,
+    "options": [
+     {
+      "label": "Товар",
+      "value": "commodity"
+     },
+     {
+      "label": "Подакцизный товар",
+      "value": "excise"
+     },
+     {
+      "label": "Работа",
+      "value": "job"
+     },
+     {
+      "label": "Услуга",
+      "value": "service"
+     },
+     {
+      "label": "Платеж",
+      "value": "payment"
+     },
+     {
+      "label": "Платеж казино",
+      "value": "casino"
+     },
+     {
+      "label": "Ставка в азартной игре",
+      "value": "gambling_bet"
+     },
+     {
+      "label": "Выигрыш азартной игры",
+      "value": "gambling_prize"
+     },
+     {
+      "label": "Лотерейный билет",
+      "value": "lottery"
+     },
+     {
+      "label": "Выигрыш в лотерею",
+      "value": "lottery_prize"
+     },
+     {
+      "label": "Результаты интеллектуальной деятельности",
+      "value": "intellectual_activity"
+     },
+     {
+      "label": "Агентское вознаграждение",
+      "value": "agent_commission"
+     },
+     {
+      "label": "Имущественное право",
+      "value": "property_right"
+     },
+     {
+      "label": "Внереализационный доход",
+      "value": "non_operating_gain"
+     },
+     {
+      "label": "Страховой сбор",
+      "value": "insurance_premium"
+     },
+     {
+      "label": "Торговый сбор",
+      "value": "sales_tax"
+     },
+     {
+      "label": "Курортный сбор",
+      "value": "resort_fee"
+     },
+     {
+      "label": "Несколько вариантов",
+      "value": "composite"
+     },
+     {
+      "label": "Другое",
+      "value": "another"
+     }
+    ]
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": false,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ },
+ {
+  "name": "yoomoney",
+  "title": "ЮMoney",
+  "fields": [
+   {
+    "name": "name",
+    "type": "text",
+    "label": "Название для клиентов",
+    "required": true
+   },
+   {
+    "name": "account",
+    "type": "text",
+    "label": "Номер кошелька",
+    "required": true
+   },
+   {
+    "name": "secret",
+    "type": "text",
+    "label": "Секрет для проверки",
+    "required": true
+   },
+   {
+    "name": "weight",
+    "type": "number",
+    "label": "Приоритет (Weight)",
+    "required": true,
+    "min": 0,
+    "max": 100
+   },
+   {
+    "name": "show_for_client",
+    "type": "checkbox",
+    "label": "Показывать клиентам"
+   }
+  ]
+ }
+]

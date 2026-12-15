@@ -331,7 +331,10 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
         when {
             page == homePage -> Dashboard(open)
-            page == "Настройки/Шаблоны" -> LocalTemplates()
+            page == libraryPage -> key(demo.cloud.user) { Library(open, searchRequested, onFocused) }
+            page.startsWith("local:") -> LocalDocument(page.substringAfter(':'), open)
+            page.startsWith("published:") -> RemoteDocument(requireNotNull(id), open)
+            page == cloudPage || page.startsWith("SHM Cloud/") -> CloudScreen(page, open)
             page.startsWith("tariff:") -> {
                 val tariff = demo.directory.items.find { it.id == id }
                 if (tariff == null) Caption("Услуга не найдена") else TariffDetails(tariff, open)
@@ -415,9 +418,7 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
             }
             else -> {
                 val group = sections.firstOrNull { it.title == page }
-                val links = group?.children.orEmpty().ifEmpty {
-                    if (page == "SHM Cloud") cloudPages else emptyList()
-                }
+                val links = group?.children.orEmpty()
                 if (links.isNotEmpty()) Group {
                     links.forEach { name ->
                         val route = "$page/$name"
