@@ -225,23 +225,9 @@ fun Panel(panel: List<String>, change: (List<String>) -> Unit) {
         }
         TextButton(onClick = { change(defaultPanel) }) { Text("Восстановить стандартную панель") }
     }
-    if (slot >= 0) AlertDialog(
-        onDismissRequest = { slot = -1 },
-        title = { Text("Выберите раздел") },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                destinations.forEach { option ->
-                    Row(Modifier.fillMaxWidth().clickable {
-                        change(panel.replaceSlot(slot, option)); slot = -1
-                    }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(pageIcon(option), null, Modifier.size(22.dp), tint = colors.primary)
-                        Spacer(Modifier.width(10.dp))
-                        Text(option.replace("/", " / "), Modifier.weight(1f))
-                        if (panel[slot] == option) Icon(Icons.Default.Check, null)
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = { slot = -1 }) { Text("Отмена") } }
-    )
+    if (slot >= 0) ChoiceSheet(
+        title = "Выберите раздел", value = panel[slot], choices = destinations,
+        name = { it.replace("/", " / ") }, close = { slot = -1 },
+        leading = { Icon(pageIcon(it), null, Modifier.size(22.dp), tint = colors.primary) }
+    ) { change(panel.replaceSlot(slot, it)) }
 }

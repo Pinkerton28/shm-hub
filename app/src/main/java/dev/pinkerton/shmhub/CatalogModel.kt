@@ -99,6 +99,7 @@ data class CatalogState(
         ServerGroup(2, "Почта", "mail"), ServerGroup(3, "Обслуживание", "ssh"),
         ServerGroup(4, "Уведомления", "telegram")
     ),
+    val syntax: Map<String, String> = emptyMap(),
     val templates: Map<String, String> = mapOf(
         "welcome" to "Добро пожаловать, {{ user.full_name }}!",
         "payment" to "Платеж получен. Баланс {{ user.balance }} ₽",

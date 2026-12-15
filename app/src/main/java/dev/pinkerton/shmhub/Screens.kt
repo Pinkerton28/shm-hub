@@ -176,7 +176,7 @@ private fun <T> SearchableList(
         header?.invoke()
         Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             IdFilter.entries.filter { it != IdFilter.SERVICE || serviceFilter != null }.forEach { option ->
-                FilterChip(
+                HubTab(
                     selected = filter == option,
                     onClick = { filter = option },
                     label = { Text(if (option == IdFilter.SERVICE) serviceFilter.orEmpty() else option.label) },
@@ -186,7 +186,7 @@ private fun <T> SearchableList(
                 )
             }
         }
-        OutlinedTextField(
+        HubField(
             value = query,
             onValueChange = { input ->
                 val digits = input.trim().removePrefix("#")
@@ -207,7 +207,6 @@ private fun <T> SearchableList(
             } else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-            shape = RoundedCornerShape(17.dp)
         )
         if (matches.isEmpty()) {
             Group { Item("Нет данных") }
@@ -273,13 +272,13 @@ private fun Directory(page: String, open: Open, searchRequested: Boolean, onFocu
             sections.first { it.title == usersPage }.children.forEach { child ->
                 val key = "$usersPage/$child"
                 val selected = key == page || page == usersPage && child == "Профили"
-                FilterChip(selected, { if (!selected) open(key) }, { Text(child) })
+                HubTab(selected, { if (!selected) open(key) }, { Text(child) })
             }
         }
     } else {
         Item(demo.user(owner).name, "User ID · $owner") { open("user:$owner") }
     }
-    OutlinedTextField(
+    HubField(
         value = query, onValueChange = { query = it }, singleLine = true,
         modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).focusRequester(requester),
         leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -289,7 +288,6 @@ private fun Directory(page: String, open: Open, searchRequested: Boolean, onFocu
         placeholder = { Text(if (isAccount) "Фильтр..." else "Глобальный поиск по пользователям...", fontSize = 13.sp) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        shape = RoundedCornerShape(17.dp)
     )
     Group {
         if (isAccount) {
@@ -333,6 +331,7 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
         when {
             page == homePage -> Dashboard(open)
+            page == "Настройки/Шаблоны" -> LocalTemplates()
             page.startsWith("tariff:") -> {
                 val tariff = demo.directory.items.find { it.id == id }
                 if (tariff == null) Caption("Услуга не найдена") else TariffDetails(tariff, open)
@@ -389,7 +388,7 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
             page == tasksPage || page == "Задачи/Текущие задачи" || page == "Задачи/Архив задач" -> {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     sections.first { it.title == tasksPage }.children.forEach { name ->
-                        FilterChip(page == "Задачи/$name" || page == tasksPage && name == "Текущие задачи",
+                        HubTab(page == "Задачи/$name" || page == tasksPage && name == "Текущие задачи",
                             { open("Задачи/$name") }, { Text(name) })
                     }
                 }

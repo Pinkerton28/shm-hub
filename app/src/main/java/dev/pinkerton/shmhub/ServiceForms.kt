@@ -1,82 +1,13 @@
 package dev.pinkerton.shmhub
 
-import java.math.BigDecimal
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
-
-@Composable
-internal fun Form(
-    title: String, action: String, dismiss: () -> Unit,
-    submit: () -> Unit, content: @Composable ColumnScope.() -> Unit
-) {
-    var error by remember { mutableStateOf<String?>(null) }
-    AlertDialog(
-        onDismissRequest = dismiss,
-        title = { Text(title) },
-        text = {
-            Column {
-                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
-                error?.let { Text(it, color = colors.error) }
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                try {
-                    submit()
-                } catch (e: IllegalArgumentException) {
-                    error = e.message?.takeIf { it.any { c -> c in 'А'..'я' } } ?: "Проверьте значения полей"
-                } catch (_: java.time.DateTimeException) {
-                    error = "Введите дату в формате ДД.ММ.ГГГГ"
-                }
-            }) { Text(action) }
-        },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Отмена") } }
-    )
-}
-
-@Composable
-internal fun Field(title: String, value: String, number: Boolean = true, change: (String) -> Unit) {
-    val decimal = title == "Стоимость" || title == "Цена" || title == "Период услуги"
-    OutlinedTextField(
-        value, { if (decimal || !number || it.all(Char::isDigit)) change(it) },
-        label = { Text(title) }, modifier = Modifier.fillMaxWidth(),
-        singleLine = title !in listOf("Settings", "Описание", "Конфигурация", "Настройки", "Исходный код", "Команда *"),
-        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else if (number) KeyboardType.Number else KeyboardType.Text)
-    )
-}
-
-@Composable
-internal fun <T> Pick(label: String, value: T, choices: List<T>, name: (T) -> String, choose: (T) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Column {
-        Caption(label)
-        Box {
-            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(name(value))
-            }
-            DropdownMenu(expanded, onDismissRequest = { expanded = false }) {
-                choices.forEach { option ->
-                    DropdownMenuItem(text = { Text(name(option)) }, onClick = {
-                        expanded = false
-                        choose(option)
-                    })
-                }
-            }
-        }
-    }
-}
 
 private fun settingsObject(text: String): String {
     val parsed = runCatching { JSONObject(text) }.getOrNull()
@@ -98,7 +29,7 @@ fun AddService(open: Open, userId: Int? = null) {
     var owner by rememberSaveable { mutableIntStateOf(userId ?: demo.users.first().id) }
     val tariffs = demo.directory.active.filter { it.available }
     if (tariffs.isEmpty()) {
-        Form("Новая услуга пользователя", "Закрыть", { show = false }, { show = false }) {
+        Form("Новая услуга пользователя", "Закрыть", { show = false }, { show = false }, bottom = true) {
             Text("Нет доступных услуг")
         }
         return
@@ -143,8 +74,8 @@ fun ServiceActions(service: UserService) {
     val toggle = if (active) "Заблокировать" else "Активировать"
     val editable = service.parentId == null && (active || blocked || unpaid)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { mode = "edit" }, modifier = Modifier.weight(1f)) { Text("Изменить") }
-        if (editable) Button(onClick = { mode = "tariff" }, modifier = Modifier.weight(1f)) { Text("Сменить тариф") }
+        HubAction(secondary = true, onClick = { mode = "edit" }, modifier = Modifier.weight(1f)) { Text("Изменить") }
+        if (editable) HubAction(onClick = { mode = "tariff" }, modifier = Modifier.weight(1f)) { Text("Сменить тариф") }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         if (active || blocked) TextButton(onClick = { mode = "status" }) { Text(toggle) }
@@ -159,10 +90,7 @@ fun ServiceActions(service: UserService) {
                 demo.applyDemo(demo.ledger.configure(id, auto, next, settingsObject(settings)))
                 close()
             }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Биллинг", Modifier.weight(1f))
-                    Switch(auto, { auto = it })
-                }
+                Flag("Биллинг", auto) { auto = it }
                 if (service.parentId == null) {
                     Pick("След. услуга", next, listOf(null, 0) + demo.directory.active.map { it.id }, ::nextName) { next = it }
                 }
@@ -179,7 +107,7 @@ fun ServiceActions(service: UserService) {
             Form(if (remove) "Удаление услуги" else "Сменить статус", if (remove) "Удалить" else toggle, close, {
                 demo.applyDemo(demo.ledger.changeStatus(id, target))
                 close()
-            }) {
+            }, bottom = true) {
                 Text("${service.name} · #$id")
                 Caption("Пользователь #${service.userId}")
                 Text("${status.title} → ${target.title}")
@@ -194,7 +122,7 @@ fun ServiceActions(service: UserService) {
 private fun ChangeTariff(service: UserService, close: () -> Unit) {
     val choices = demo.directory.active.filter { it.available && it.id != service.tariffId }
     if (choices.isEmpty()) {
-        Form("Смена тарифа услуги", "Закрыть", close, close) { Text("Нет доступных услуг") }
+        Form("Смена тарифа услуги", "Закрыть", close, close, bottom = true) { Text("Нет доступных услуг") }
         return
     }
     var target by rememberSaveable { mutableIntStateOf(choices.first().id) }
@@ -214,7 +142,7 @@ private fun ChangeTariff(service: UserService, close: () -> Unit) {
         requireNotNull(preview) { "Проверьте доступный период" }
         demo.applyDemo(preview)
         close()
-    }) {
+    }, bottom = true) {
         Caption("Текущая услуга · ${service.name}")
         Pick("Новая услуга", target, choices.map { it.id }, ::nextName) { target = it }
         Pick("Тип смены тарифа", selected, available, { it.title }) { selected = it }
@@ -238,7 +166,7 @@ fun EditWithdrawal(charge: Withdrawal) {
         return
     }
     var show by rememberSaveable { mutableStateOf(false) }
-    OutlinedButton(onClick = { show = true }, modifier = Modifier.fillMaxWidth()) { Text("Изменить") }
+    HubAction(secondary = true, onClick = { show = true }, modifier = Modifier.fillMaxWidth()) { Text("Изменить") }
     if (!show) return
     val service = demo.ledger.service(charge.serviceId)
     var price by rememberSaveable { mutableStateOf(charge.price.toString()) }

@@ -1,26 +1,13 @@
 package dev.pinkerton.shmhub
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import org.json.JSONObject
-
-@Composable
-private fun Flag(label: String, checked: Boolean, enabled: Boolean = true, change: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = change),
-        verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked, null, enabled = enabled)
-        Spacer(Modifier.width(10.dp))
-        Text(label, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
-    }
-}
 
 private fun json(text: String): JSONObject = runCatching { JSONObject(text) }
     .getOrElse { throw IllegalArgumentException("Невалидный JSON") }
@@ -80,9 +67,11 @@ fun TariffEditor(original: Tariff?, duplicate: Boolean, close: () -> Unit, saved
     }) {
         Field("Название *", name, false) { name = it }
         Field("Категория", category, false) { category = it }
-        Field("Стоимость", price) { price = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) { Field("Стоимость", price) { price = it } }
+            if (!instant) Box(Modifier.weight(1f)) { Field("Период услуги", period, false) { period = it } }
+        }
         if (!instant) {
-            Field("Период услуги", period, false) { period = it }
             Caption("M.DDHH · месяцы, дни, часы")
             Pick("Следующая услуга", next, listOf(null, 0) + directory.active.map { it.id }, {
                 when (it) {
@@ -93,19 +82,23 @@ fun TariffEditor(original: Tariff?, duplicate: Boolean, close: () -> Unit, saved
             }) { next = it }
         }
         Text("Биллинг", style = MaterialTheme.typography.titleMedium)
-        Flag("Доступно к заказу", available) { available = it }
-        Flag("Можно заказать только один раз", once, available) { once = it }
-        Flag("Составная услуга", composite) { composite = it }
-        Flag("Списывать всегда (даже в минус)", credit) { credit = it }
-        Flag("Не применять скидки", noDiscount) { noDiscount = it }
-        Flag("Не возвращать средства", noRefund, !full) { noRefund = it }
-        Flag("Возвращать полную сумму при удалении", full, !noRefund) { full = it }
-        Flag("Всегда платная услуга", always) { always = it }
-        Flag("Мгновенная услуга", instant) { instant = it }
-        Flag("Не продлять автоматически", stop) { stop = it }
-        Flag("Разрешить частичное продление", partial) { partial = it }
-        Flag("Ограничение оплаты бонусами", limit) { limit = it }
-        if (limit) Field("Процент оплаты бонусами", percent) { percent = it }
+        Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp), color = colors.surface) {
+            Column(Modifier.padding(horizontal = 14.dp, vertical = 4.dp)) {
+                Flag("Доступно к заказу", available) { available = it }
+                Flag("Можно заказать только один раз", once, available) { once = it }
+                Flag("Составная услуга", composite) { composite = it }
+                Flag("Списывать всегда (даже в минус)", credit) { credit = it }
+                Flag("Не применять скидки", noDiscount) { noDiscount = it }
+                Flag("Не возвращать средства", noRefund, !full) { noRefund = it }
+                Flag("Возвращать полную сумму при удалении", full, !noRefund) { full = it }
+                Flag("Всегда платная услуга", always) { always = it }
+                Flag("Мгновенная услуга", instant) { instant = it }
+                Flag("Не продлять автоматически", stop) { stop = it }
+                Flag("Разрешить частичное продление", partial) { partial = it }
+                Flag("Ограничение оплаты бонусами", limit) { limit = it }
+                if (limit) Field("Процент оплаты бонусами", percent) { percent = it }
+            }
+        }
         Field("Описание", description, false) { description = it }
         Field("Конфигурация", config, false) { raw ->
             config = raw
@@ -160,7 +153,7 @@ fun EventDetails(id: Int, open: Open) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         TextButton(onClick = { action = "delete" }) { Text("Удалить", color = colors.error) }
-        Button(onClick = { action = "edit" }) { Text("Изменить") }
+        HubAction(onClick = { action = "edit" }) { Text("Изменить") }
     }
     Label("Услуги")
     Group {
@@ -175,23 +168,7 @@ fun EventDetails(id: Int, open: Open) {
             demo.directory = directory.copy(events = directory.events.filterNot { it.id == rule.id })
             close()
             open(eventsPage)
-        }) { Text("Удалить событие «${rule.title}»?") }
-    }
-}
-
-@Composable
-private fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(template) }
-    var text by rememberSaveable { mutableStateOf(demo.directory.templates[template].orEmpty()) }
-    Form(if (template.isEmpty()) "Создать новый шаблон" else "Редактировать шаблон", "Сохранить", close, {
-        val key = name.trim()
-        require(key.isNotEmpty()) { "Введите ID шаблона" }
-        require(template.isNotEmpty() || key !in demo.directory.templates) { "Шаблон уже существует" }
-        demo.directory = demo.directory.copy(templates = demo.directory.templates + (key to text))
-        onSave(key)
-    }) {
-        if (template.isEmpty()) Field("ID шаблона", name, false) { name = it } else Caption(template)
-        Field("Исходный код", text, false) { text = it }
+        }, bottom = true) { Text("Удалить событие «${rule.title}»?") }
     }
 }
 
@@ -206,7 +183,7 @@ private fun CreateGroup(close: () -> Unit, saved: (Int) -> Unit) {
         val group = ServerGroup(id, name.trim(), transport, strategy)
         demo.directory = demo.directory.copy(groups = demo.directory.groups + group)
         saved(id)
-    }) {
+    }, bottom = true) {
         Field("Название", name, false) { name = it }
         Pick("Тип", strategy, listOf("Случайно", "По одному (где больше услуг)", "Равномерно (где меньше услуг)"), { it }) { strategy = it }
         Pick("Транспорт", transport, listOf("local", "http", "ssh", "mail", "telegram"), { it }) { transport = it }

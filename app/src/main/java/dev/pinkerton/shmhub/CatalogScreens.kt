@@ -94,20 +94,18 @@ fun CatalogList(page: String, open: Open, searchRequested: Boolean, onFocused: (
                     Text(sort)
                     Icon(Icons.Default.ArrowDropDown, "Сортировка")
                 }
-                DropdownMenu(options, { options = false }) {
+                if (options) {
                     val fields = listOf("ID", "Название", "Категория") +
                         if (catalog) listOf("Стоимость") else listOf("Событие", "Приоритет")
-                    fields.forEach { name ->
-                        DropdownMenuItem(text = { Text(name) }, onClick = { sort = name; options = false })
-                    }
+                    ChoiceSheet("Сортировка", sort, fields, { it }, { options = false }) { sort = it }
                 }
             }
-            Button(onClick = { focus.clearFocus(); add = true }) {
+            HubAction(onClick = { focus.clearFocus(); add = true }) {
                 Icon(Icons.Default.Add, null)
                 Text("Добавить")
             }
         }
-        OutlinedTextField(
+        HubField(
             query, { query = it }, Modifier.fillMaxWidth().padding(vertical = 6.dp).focusRequester(requester),
             singleLine = true, placeholder = { Text("Фильтр...") },
             leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -116,16 +114,15 @@ fun CatalogList(page: String, open: Open, searchRequested: Boolean, onFocused: (
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-            shape = RoundedCornerShape(16.dp)
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (catalog) {
-                FilterChip(!deleted, { deleted = false }, { Text("Услуги") })
-                FilterChip(deleted, { deleted = true }, { Text("Удалена") })
+                HubTab(!deleted, { deleted = false }, { Text("Услуги") })
+                HubTab(deleted, { deleted = true }, { Text("Удалена") })
             } else {
-                FilterChip(event == null, { event = null }, { Text("Все") })
+                HubTab(event == null, { event = null }, { Text("Все") })
                 Trigger.entries.forEach { type ->
-                    FilterChip(event == type, { event = type }, { Text(type.title) })
+                    HubTab(event == type, { event = type }, { Text(type.title) })
                 }
             }
         }
@@ -200,12 +197,12 @@ fun TariffDetails(tariff: Tariff, open: Open) {
         if (tariff.description.isNotBlank()) Item("Описание", tariff.description)
     }
     if (tariff.archived) {
-        Button(onClick = { demo.directory = directory.save(tariff.copy(archived = false)) },
+        HubAction(onClick = { demo.directory = directory.save(tariff.copy(archived = false)) },
             modifier = Modifier.fillMaxWidth()) { Text("Восстановить") }
     } else {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { action = "copy" }, modifier = Modifier.weight(1f)) { Text("Дублировать") }
-            Button(onClick = { action = "edit" }, modifier = Modifier.weight(1f)) { Text("Изменить") }
+            HubAction(secondary = true, onClick = { action = "copy" }, modifier = Modifier.weight(1f)) { Text("Дублировать") }
+            HubAction(onClick = { action = "edit" }, modifier = Modifier.weight(1f)) { Text("Изменить") }
         }
         if (tariff.composite || tariff.children.isNotEmpty()) {
             Label("Дочерние услуги")
@@ -240,7 +237,7 @@ fun TariffDetails(tariff: Tariff, open: Open) {
         "delete" -> Form("Удаление услуги", "Удалить", close, {
             demo.directory = directory.save(tariff.copy(archived = true))
             close()
-        }) { Text("Удалить услугу «${tariff.title}»?") }
+        }, bottom = true) { Text("Удалить услугу «${tariff.title}»?") }
         "children" -> ChildrenEditor(tariff, close)
     }
 }
@@ -254,13 +251,13 @@ private fun ChildrenEditor(t: Tariff, close: () -> Unit) {
     Form("Управление дочерними услугами", "Сохранить", close, {
         demo.directory = directory.save(t.copy(children = children))
         close()
-    }) {
+    }, bottom = true) {
         Caption(t.title)
         if (choices.isNotEmpty()) {
             Pick("Услуги", selected, choices.map { it.id }, {
                 if (it == 0) "Выберите услугу..." else "#$it · ${directory.tariff(it).title}"
             }) { selected = it }
-            TextButton(enabled = selected != 0, onClick = { children = children + selected; selected = 0 }) {
+            HubAction(enabled = selected != 0, secondary = true, modifier = Modifier.fillMaxWidth(), onClick = { children = children + selected; selected = 0 }) {
                 Text("Добавить")
             }
         }
