@@ -35,7 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
 class MainActivity : ComponentActivity() {
-    private val other by viewModels<ShmConnection>()
+    private val connection by viewModels<ShmConnection>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,8 +51,11 @@ class MainActivity : ComponentActivity() {
                 onSurfaceVariant = Color(0xFF52617A), onSurface = Color(0xFF11213C)
             )
             MaterialTheme(colorScheme = scheme) {
-                if (other.stage == Stage.DEMO) Hub(other::disconnect)
-                else ShmScreen(other, window)
+                when (connection.stage) {
+                    Stage.DEMO -> key("demo") { Hub(null, connection::disconnect) }
+                    Stage.READY -> key("live") { Hub(connection, connection::disconnect) }
+                    else -> ShmScreen(connection, window)
+                }
             }
         }
     }
@@ -69,7 +72,9 @@ fun Brand() {
 }
 
 @Composable
-private fun Hub(connect: () -> Unit) {
+private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
+    val live = connection != null
+    var exit by remember { mutableStateOf(false) }
     val prefs = LocalContext.current.getSharedPreferences("hub", 0)
     var panel by remember { mutableStateOf(prefs.getString("panel", "")!!.split('|').panelOrDefault()) }
     var history by rememberSaveable { mutableStateOf(homePage) }
@@ -121,18 +126,22 @@ private fun Hub(connect: () -> Unit) {
                 else Box(Modifier.padding(horizontal = 6.dp)) { Brand() }
                 Text(title, Modifier.padding(start = 5.dp).weight(1f), fontSize = 21.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Демо", Modifier.clip(CircleShape).clickable(onClick = connect).background(colors.surfaceVariant)
-                    .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
+                val badge = if (live) Modifier else Modifier.clickable(onClick = connect)
+                Text(if (live) "Только чтение" else "Демо",
+                    Modifier.clip(CircleShape).then(badge).background(colors.surfaceVariant)
+                        .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 IconButton(onClick = {
                     if (page == menuPage) open(panelPage)
                     else {
                         searchRequested = true
-                        if (page !in listOf(usersPage, profilesPage, payPage, servicesPage, withdrawalsPage, catalogPage, eventsPage, libraryPage)) open(profilesPage)
+                        val searchable = if (live) listOf(usersPage, profilesPage, payPage)
+                            else listOf(usersPage, profilesPage, payPage, servicesPage, withdrawalsPage, catalogPage, eventsPage, libraryPage)
+                        if (page !in searchable) open(profilesPage)
                     }
                 }) {
                     if (page == menuPage) Icon(pageIcon(panelPage), panelPage)
-                    else Icon(Icons.Default.Search, searchTitle)
+                    else Icon(Icons.Default.Search, if (live && page != payPage) "Поиск пользователей" else searchTitle)
                 }
             }
         },
@@ -142,9 +151,14 @@ private fun Hub(connect: () -> Unit) {
                     (panel + menuPage).forEach { route ->
                         val active = route == current
                         val label = panelLabel(route)
-                        val ink = if (active) colors.primary else colors.onSurfaceVariant
+                        val enabled = !live || route in connectedRoutes
+                        val ink = when {
+                            !enabled -> colors.onSurfaceVariant.copy(alpha = .46f)
+                            active -> colors.primary
+                            else -> colors.onSurfaceVariant
+                        }
                         Column(Modifier.weight(if (label.length >= 10) 1.36f else 1f)
-                            .selectableTab(active) {
+                            .selectableTab(active, enabled) {
                                 history = if (route == homePage) homePage else "$homePage|$route"
                             }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(52.dp, 30.dp).clip(CircleShape)
@@ -168,18 +182,28 @@ private fun Hub(connect: () -> Unit) {
         }
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
-            savedPages.SaveableStateProvider("${demo.cloud.user}:$page") {
+            savedPages.SaveableStateProvider(if (live) "live:$page" else "demo:${demo.cloud.user}:$page") {
                 if (page == panelPage) Panel(panel) { next ->
                     panel = next
                     prefs.edit { putString("panel", next.joinToString("|")) }
-                } else Pages(page, open, connect, searchRequested) { searchRequested = false }
+                } else if (page == menuPage) {
+                    HubMenu(open, connection?.server?.host, connect) { exit = true }
+                } else if (connection != null) {
+                    ShmData(connection, page, open, searchRequested) { searchRequested = false }
+                } else Pages(page, open, searchRequested) { searchRequested = false }
             }
         }
     }
+    if (exit && connection != null) Form("Выйти из SHM?", "Выйти", { exit = false }, {
+        exit = false
+        connection.disconnect()
+    }, bottom = true) {
+        Text("Приложение забудет обе сессии. На сервере они истекут по его настройкам.")
+    }
 }
 
-private fun Modifier.selectableTab(active: Boolean, click: () -> Unit) =
-    semantics { selected = active }.clickable(role = Role.Tab, onClick = click)
+private fun Modifier.selectableTab(active: Boolean, enabled: Boolean, click: () -> Unit) =
+    semantics { selected = active }.clickable(enabled = enabled, role = Role.Tab, onClick = click)
 
 @Composable
 fun Panel(panel: List<String>, change: (List<String>) -> Unit) {

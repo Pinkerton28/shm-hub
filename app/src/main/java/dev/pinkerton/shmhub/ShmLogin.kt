@@ -25,17 +25,9 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 internal fun ShmScreen(connection: ShmConnection, window: Window) {
-    val live = connection.stage == Stage.READY
     val address = connection.stage == Stage.ADDRESS
-    var exit by remember { mutableStateOf(false) }
-    fun leave() {
-        if (live) exit = true else connection.disconnect()
-    }
-    BackHandler(enabled = !address) {
-        if (live && connection.tab != ReadPage.HOME) connection.select(ReadPage.HOME)
-        else leave()
-    }
-    if (!live && !address) DisposableEffect(window) {
+    BackHandler(enabled = !address) { connection.disconnect() }
+    if (!address) DisposableEffect(window) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
     }
@@ -49,7 +41,7 @@ internal fun ShmScreen(connection: ShmConnection, window: Window) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = Color(0xBB101D38), shape = RoundedCornerShape(18.dp), contentColor = Color.White) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = ::leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+                            IconButton(onClick = connection::disconnect) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
                             Text(connection.server?.host.orEmpty(), Modifier.padding(end = 16.dp), fontSize = 14.sp)
                         }
                     }
@@ -67,21 +59,17 @@ internal fun ShmScreen(connection: ShmConnection, window: Window) {
     Scaffold(containerColor = colors.background, topBar = {
         if (!address) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = ::leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+            IconButton(onClick = connection::disconnect) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
             Column(Modifier.weight(1f)) {
-                Text(if (live) connection.server?.host.orEmpty() else "SHM Hub",
+                Text("SHM Hub",
                     fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(if (live) "Только чтение" else connection.server?.origin().orEmpty(),
+                Text(connection.server?.origin().orEmpty(),
                     fontSize = 13.sp, color = colors.onSurfaceVariant)
             }
-            if (live) TextButton(onClick = ::leave) { Text("Выйти") }
         }
     }) { inset ->
         Column(Modifier.fillMaxSize().padding(inset).consumeWindowInsets(inset).imePadding()) {
             if (connection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (live && connection.error.isNotEmpty()) {
-                Text(connection.error, Modifier.padding(14.dp), color = colors.error)
-            }
             when (connection.stage) {
                 Stage.ADDRESS -> Address(connection)
                 Stage.CHECK -> {
@@ -89,16 +77,9 @@ internal fun ShmScreen(connection: ShmConnection, window: Window) {
                     if (!connection.busy) TextButton(onClick = connection::start) { Text("Повторить") }
                 }
                 Stage.GATE, Stage.LOGIN -> key(connection.stage) { SignIn(connection) }
-                Stage.READY -> ShmData(connection)
-                Stage.DEMO -> Unit
+                Stage.READY, Stage.DEMO -> Unit
             }
         }
-    }
-    if (exit) Form("Отключиться от SHM?", "Отключить", { exit = false }, {
-        exit = false
-        connection.disconnect()
-    }, bottom = true) {
-        Text("Приложение забудет обе сессии. На сервере они истекут по его настройкам.")
     }
 }
 

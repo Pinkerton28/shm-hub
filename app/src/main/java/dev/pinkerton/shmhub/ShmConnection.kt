@@ -29,8 +29,6 @@ internal class ShmConnection : ViewModel() {
         private set
     var otp by mutableStateOf(false)
         private set
-    var tab by mutableStateOf(ReadPage.HOME)
-        private set
     var overview by mutableStateOf<Overview?>(null)
         private set
     var users by mutableStateOf<Batch<ShmUser>?>(null)
@@ -43,6 +41,8 @@ internal class ShmConnection : ViewModel() {
     var userOffset by mutableIntStateOf(0)
         private set
     var payOffset by mutableIntStateOf(0)
+        private set
+    var recent by mutableStateOf<List<ShmPayment>>(emptyList())
         private set
     var updated by mutableStateOf("")
         private set
@@ -59,7 +59,7 @@ internal class ShmConnection : ViewModel() {
         userOffset = 0
         payOffset = 0
         byUser = true
-        tab = ReadPage.HOME
+        recent = emptyList()
         updated = ""
     }
 
@@ -209,20 +209,12 @@ internal class ShmConnection : ViewModel() {
         val first = withContext(Dispatchers.IO) { api.users() }
         users = first
         payments = withContext(Dispatchers.IO) { api.payments() }
+        recent = payments?.rows.orEmpty().take(3)
         overview = withContext(Dispatchers.IO) { api.overview(first.total) }
         timestamp()
     }
 
-    fun select(page: ReadPage) {
-        if (stage != Stage.READY || busy) return
-        tab = page
-        error = ""
-        if ((page == ReadPage.HOME && overview == null) ||
-            (page == ReadPage.USERS && users == null) ||
-            (page == ReadPage.PAYMENTS && payments == null)) refresh()
-    }
-
-    fun refresh(offset: Int = 0) {
+    fun refresh(tab: ReadPage, offset: Int = 0) {
         if (stage != Stage.READY || busy || offset < 0) return
         val api = ShmApi(requireNotNull(server), gate, session)
         val query = userSearch.trim().removePrefix("#")
@@ -248,14 +240,13 @@ internal class ShmConnection : ViewModel() {
 
     fun filterPayments(owner: Long) {
         if (busy) return
-        tab = ReadPage.PAYMENTS
         paySearch = owner.toString()
         byUser = true
-        refresh()
+        refresh(ReadPage.PAYMENTS)
     }
 
-    fun resetFilter() {
+    fun resetFilter(tab: ReadPage) {
         if (tab == ReadPage.USERS) userSearch = "" else paySearch = ""
-        refresh()
+        refresh(tab)
     }
 }

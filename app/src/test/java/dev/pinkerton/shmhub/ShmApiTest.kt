@@ -82,4 +82,27 @@ class ShmApiTest {
         assertEquals(BigDecimal("50.20"), totals.values.reduce(BigDecimal::add))
         assertEquals(BigDecimal.ZERO, totals[today])
     }
+
+    @Test fun liveRoutesAreRestrictedToReadOnlyData() {
+        assertEquals(ReadPage.HOME, readPage(homePage))
+        assertEquals(ReadPage.USERS, readPage(usersPage))
+        assertEquals(ReadPage.USERS, readPage(profilesPage))
+        assertEquals(ReadPage.PAYMENTS, readPage(payPage))
+        assertEquals(setOf(homePage, usersPage, profilesPage, payPage),
+            destinations.filter { readPage(it) != null }.toSet())
+        assertEquals(setOf(homePage, usersPage, profilesPage, payPage, menuPage, panelPage), connectedRoutes)
+        listOf(tasksPage, servicesPage, libraryPage, cloudPage, "payment:9309", "user:40096").forEach {
+            assertNull(readPage(it))
+        }
+    }
+
+    @Test fun emptyAndNegativeWeekDoesNotInventIncome() {
+        val today = LocalDate.of(2026, 12, 16)
+        val empty = dailyTotals(emptyList(), today)
+        assertEquals(7, empty.size)
+        assertTrue(empty.values.all { it.signum() == 0 })
+        val debit = ShmPayment(1, 2, BigDecimal("-50.50"), "2026-12-14", "test")
+        val signed = dailyTotals(listOf(debit), today)
+        assertEquals(BigDecimal("-50.50"), signed[today.minusDays(2)])
+    }
 }

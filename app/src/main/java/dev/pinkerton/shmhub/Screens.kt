@@ -1,5 +1,9 @@
 package dev.pinkerton.shmhub
 
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,23 +74,28 @@ fun Item(
 }
 
 @Composable
-private fun Dashboard(open: Open) {
-    val days = 10..16
-    val amounts = remember { demo.totals(days) }
-    var cursor by rememberSaveable { mutableIntStateOf(-1) }
+internal fun PaymentChart(values: Map<LocalDate, BigDecimal>) {
+    if (values.isEmpty()) return
+    val days = values.keys.sorted()
+    val amounts = days.map { values.getValue(it) }
+    val dateFormat = remember { DateTimeFormatter.ofPattern("d MMMM", Locale.forLanguageTag("ru-RU")) }
+    var cursor by rememberSaveable(days) { mutableIntStateOf(-1) }
     val sea = Color(0xFF70E8CF)
     Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF101D38), contentColor = Color.White) {
         Column(Modifier.fillMaxWidth().padding(19.dp)) {
-            Text(if (cursor < 0) "Платежи за последние 7 дней" else "Платежи · ${days.first + cursor} декабря",
+            Text(if (cursor < 0) "Платежи за последние 7 дней" else "Платежи · ${days[cursor].format(dateFormat)}",
                 fontSize = 14.sp, color = Color(0xFFBDCBE7))
-            Text((amounts.getOrNull(cursor) ?: amounts.sum()).rubles(), fontSize = 36.sp,
+            Text((amounts.getOrNull(cursor) ?: amounts.fold(BigDecimal.ZERO, BigDecimal::add)).rubles(), fontSize = 36.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
             Spacer(Modifier.height(14.dp))
             Box {
                 Canvas(Modifier.fillMaxWidth().height(104.dp)) {
                     val dx = size.width / amounts.size
+                    val low = minOf(BigDecimal.ZERO, amounts.min()).toDouble()
+                    val high = maxOf(BigDecimal.ZERO, amounts.max()).toDouble()
+                    val range = (high - low).takeIf { it > 0 } ?: 1.0
                     val points = amounts.mapIndexed { i, amount ->
-                        Offset((i + .5f) * dx, size.height * (.97f - .86f * amount / amounts.max()))
+                        Offset((i + .5f) * dx, size.height * (.97f - .86f * ((amount.toDouble() - low) / range).toFloat()))
                     }
                     val curve = Path().apply {
                         moveTo(points.first().x, points.first().y)
@@ -115,13 +124,21 @@ private fun Dashboard(open: Open) {
                             .background(if (index == cursor) sea.copy(alpha = .09f) else Color.Transparent)
                             .clickable { cursor = if (index == cursor) -1 else index },
                             contentAlignment = Alignment.BottomCenter) {
-                            Text(day.toString(), fontSize = 13.sp, color = if (index == cursor) sea else Color(0xFFBDCBE7))
+                            Text(day.dayOfMonth.toString(), fontSize = 13.sp, color = if (index == cursor) sea else Color(0xFFBDCBE7))
                         }
                     }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun Dashboard(open: Open) {
+    val week = remember {
+        (10..16).associate { day -> LocalDate.of(2026, 12, day) to demo.totals(day..day).single().toBigDecimal() }
+    }
+    PaymentChart(week)
     Spacer(Modifier.height(14.dp))
     Group {
         Item("Общее количество пользователей", value = demo.users.size.toString()) { open(usersPage) }
@@ -311,7 +328,7 @@ private fun Directory(page: String, open: Open, searchRequested: Boolean, onFocu
 }
 
 @Composable
-fun Pages(page: String, open: Open, connect: () -> Unit, searchRequested: Boolean, onFocused: () -> Unit) {
+fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
     when (page) {
         catalogPage, eventsPage -> return CatalogList(page, open, searchRequested, onFocused)
         payPage -> return SearchableList(open, searchRequested, onFocused, "ID платежа",
@@ -340,26 +357,6 @@ fun Pages(page: String, open: Open, connect: () -> Unit, searchRequested: Boolea
                 if (tariff == null) Caption("Услуга не найдена") else TariffDetails(tariff, open)
             }
             page.startsWith("event:") -> EventDetails(requireNotNull(id), open)
-            page == menuPage -> {
-                Group {
-                    Item("Подключить OTHER", "Только чтение", icon = Icons.Default.Lock, onClick = connect)
-                    Item(panelPage, icon = pageIcon(panelPage)) { open(panelPage) }
-                }
-                sections.forEach { section ->
-                    if (section.children.isEmpty()) {
-                        Spacer(Modifier.height(10.dp))
-                        Group { Item(section.title, icon = pageIcon(section.title)) { open(section.title) } }
-                    } else {
-                        Label(section.title)
-                        Group {
-                            section.children.forEach { name ->
-                                val route = "${section.title}/$name"
-                                Item(name, icon = pageIcon(route)) { open(route) }
-                            }
-                        }
-                    }
-                }
-            }
             page == usersPage || page == profilesPage || page == accountsPage ||
                 page.startsWith("owned:") -> Directory(page, open, searchRequested, onFocused)
             page.startsWith("user:") -> Profile(demo.user(requireNotNull(id)), open)
