@@ -1,0 +1,196 @@
+package dev.pinkerton.shmhub
+
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.math.BigDecimal
+import okhttp3.HttpUrl
+import java.net.URL
+import java.net.URLEncoder
+import java.time.LocalDate
+import java.time.ZoneId
+import javax.net.ssl.HttpsURLConnection
+
+internal const val pageSize = 25
+
+internal enum class Endpoint(val path: String) {
+    CHECK("system/admin/auth"),
+    LOGIN("user/auth"),
+    USERS("admin/user"),
+    SEARCH("admin/user/search"),
+    PAYMENTS("admin/user/pay"),
+    STATUSES("admin/user/service/statuses")
+}
+
+internal sealed class ConnectionIssue : Exception() {
+    class Gate(val origin: HttpUrl) : ConnectionIssue()
+    class SignIn : ConnectionIssue()
+    class Failure(val reason: String) : ConnectionIssue()
+}
+
+internal data class ShmUser(val id: Long, val name: String, val balance: BigDecimal?, val blocked: Boolean)
+internal data class ShmPayment(val id: Long, val user: Long, val amount: BigDecimal, val date: String, val system: String)
+internal data class Batch<T>(val rows: List<T>, val total: Int)
+internal data class Overview(
+    val userCount: Int, val services: Int, val byStatus: Map<String, Int>,
+    val days: Map<LocalDate, BigDecimal>
+)
+internal sealed interface LoginResult {
+    object Otp : LoginResult
+    class Session(val id: String) : LoginResult
+}
+
+private fun fail(message: String): Nothing = throw ConnectionIssue.Failure(message)
+private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
+
+internal fun endpointUrl(server: HttpUrl, endpoint: Endpoint, query: Map<String, String> = emptyMap()): String {
+    val suffix = query.entries.joinToString("&") { encode(it.key) + "=" + encode(it.value) }
+    return "${server.origin()}/shm/v1/${endpoint.path}" + if (suffix.isBlank()) "" else "?$suffix"
+}
+
+internal fun paymentFilter(value: String, byUser: Boolean): String {
+    require(value.matches(Regex("[0-9]+")) && value.toLongOrNull() != null)
+    val field = if (byUser) "user_id" else "id"
+    return """{"$field":"$value"}"""
+}
+
+internal fun dailyTotals(rows: List<ShmPayment>, today: LocalDate): Map<LocalDate, BigDecimal> {
+    val values = (6 downTo 0).associate { today.minusDays(it.toLong()) to BigDecimal.ZERO }.toMutableMap()
+    for (row in rows) {
+        if (row.system.lowercase() in setOf("", "manual", "0")) continue
+        val date = LocalDate.parse(row.date.take(10))
+        if (date in values) values[date] = values.getValue(date) + row.amount
+    }
+    return values
+}
+
+private fun JSONObject.string(key: String) = if (isNull(key)) "" else optString(key)
+private fun JSONObject.requiredId(key: String) = string(key).toLongOrNull() ?: fail("SHM не вернул идентификатор")
+private fun JSONObject.payment() = ShmPayment(
+    requiredId("id"), requiredId("user_id"),
+    string("money").toBigDecimalOrNull() ?: fail("Некорректная сумма платежа"),
+    string("date"), string("pay_system_id")
+)
+
+internal class ShmApi(private val server: HttpUrl, private val gateCookie: String, private val session: String? = null) {
+    private fun request(
+        endpoint: Endpoint,
+        query: Map<String, String> = emptyMap(),
+        body: JSONObject? = null
+    ): JSONObject {
+        check((endpoint == Endpoint.LOGIN) == (body != null))
+        val conn = URL(endpointUrl(server, endpoint, query)).openConnection() as HttpsURLConnection
+        try {
+            conn.instanceFollowRedirects = false
+            conn.useCaches = false
+            conn.connectTimeout = 12_000
+            conn.readTimeout = 20_000
+            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("User-Agent", "SHM-Hub/0.1 Android")
+            conn.setRequestProperty("Cache-Control", "no-store")
+            if (gateCookie.isNotBlank()) conn.setRequestProperty("Cookie", gateCookie)
+            if (endpoint != Endpoint.CHECK && endpoint != Endpoint.LOGIN) {
+                conn.setRequestProperty("session-id", session ?: throw ConnectionIssue.SignIn())
+            }
+            if (body != null) {
+                val bytes = body.toString().toByteArray()
+                try {
+                    conn.requestMethod = "POST"
+                    conn.doOutput = true
+                    conn.setFixedLengthStreamingMode(bytes.size)
+                    conn.setRequestProperty("Content-Type", "application/json")
+                    conn.outputStream.use { it.write(bytes) }
+                } finally { bytes.fill(0) }
+            } else conn.requestMethod = "GET"
+
+            when (val status = conn.responseCode) {
+                in 300..399 -> {
+                    val destination = conn.getHeaderField("Location").orEmpty()
+                    verifiedRedirect(server, destination)?.let { throw ConnectionIssue.Gate(it) }
+                    fail("Неизвестный адрес перенаправления. Запрос остановлен.")
+                }
+                401 -> if (body != null) fail("SHM отклонил вход. Проверьте логин и пароль.")
+                    else throw ConnectionIssue.SignIn()
+                403 -> fail(if (body != null) "SHM не разрешил вход по паролю." else "Недостаточно прав в SHM.")
+                429 -> fail("Слишком много попыток. Повторите позже.")
+                !in 200..299 -> fail("Сервер вернул HTTP $status")
+            }
+            if (conn.contentType.orEmpty().contains("text/html", true)) fail("Вместо ответа SHM получена веб-страница.")
+            val raw = conn.inputStream.use { input ->
+                val out = ByteArrayOutputStream()
+                val block = ByteArray(8192)
+                while (true) {
+                    val n = input.read(block)
+                    if (n < 0) break
+                    if (out.size() + n > 4_194_304) fail("Ответ SHM слишком большой")
+                    out.write(block, 0, n)
+                }
+                out.toString("UTF-8")
+            }
+            return JSONObject(raw)
+        } finally { conn.disconnect() }
+    }
+
+    fun checkGate() {
+        val result = request(Endpoint.CHECK)
+        val methods = result.optJSONArray("data")?.optJSONObject(0) ?: result.optJSONObject("data")
+        if (methods?.has("auth") != true && methods?.has("oauth2") != true && methods?.has("passkey") != true)
+            fail("Не удалось подтвердить адрес SHM")
+    }
+
+    fun login(login: String, password: String, otp: String): LoginResult {
+        val body = JSONObject().put("login", login).put("password", password)
+        if (otp.isNotBlank()) body.put("otp_token", otp)
+        val reply = request(Endpoint.LOGIN, body = body)
+        if (reply.string("otp_required") in setOf("1", "true")) return LoginResult.Otp
+        if (reply.string("msg") == "INVALID_OTP_TOKEN") fail("Неверный код двухфакторной аутентификации")
+        if (reply.string("email_validation_required") in setOf("1", "true")) fail("SHM требует подтверждения email")
+        val id = reply.string("id")
+        if (id.isBlank() || id.any { it.code !in 33..126 }) fail("SHM не выдал сессию")
+        return LoginResult.Session(id)
+    }
+
+    private fun <T> batch(reply: JSONObject, parse: (JSONObject) -> T): Batch<T> {
+        val array = reply.optJSONArray("data") ?: fail("Нет списка в ответе SHM")
+        val rows = List(array.length()) { parse(array.getJSONObject(it)) }
+        return Batch(rows, reply.optInt("items", rows.size))
+    }
+
+    fun users(search: String = "", offset: Int = 0): Batch<ShmUser> {
+        val query = mutableMapOf("limit" to pageSize.toString(), "offset" to offset.toString())
+        val endpoint = when {
+            search.isBlank() -> Endpoint.USERS
+            search.toLongOrNull() != null -> {
+                query["filter"] = JSONObject().put("user_id", search).toString()
+                Endpoint.USERS
+            }
+            else -> {
+                query["text"] = search.take(128)
+                Endpoint.SEARCH
+            }
+        }
+        return batch(request(endpoint, query)) { row ->
+            ShmUser(row.requiredId("user_id"), row.string("full_name").ifBlank { row.string("login") },
+                row.string("balance").toBigDecimalOrNull(), row.string("block") in setOf("1", "true"))
+        }
+    }
+
+    fun payments(search: String = "", byUser: Boolean = true, offset: Int = 0): Batch<ShmPayment> {
+        val query = mutableMapOf("limit" to pageSize.toString(), "offset" to offset.toString(),
+            "sort_field" to "id", "sort_direction" to "desc")
+        if (search.isNotBlank()) query["filter"] = paymentFilter(search, byUser)
+        return batch(request(Endpoint.PAYMENTS, query)) { it.payment() }
+    }
+
+    fun overview(count: Int): Overview {
+        val stats = request(Endpoint.STATUSES).getJSONArray("data").getJSONObject(0)
+        val statuses = stats.getJSONObject("statuses")
+        val today = LocalDate.now(ZoneId.of("Europe/Moscow"))
+        val range = mapOf("field" to "date", "start" to today.minusDays(6).toString(),
+            "stop" to today.toString(), "limit" to "0")
+        val payments = batch(request(Endpoint.PAYMENTS, range)) { it.payment() }
+        if (payments.total > payments.rows.size) fail("Неполная выборка платежей за неделю")
+        return Overview(count, stats.getInt("total"),
+            statuses.keys().asSequence().filterNot { it == "REMOVED" }.associateWith { statuses.getInt(it) },
+            dailyTotals(payments.rows, today))
+    }
+}

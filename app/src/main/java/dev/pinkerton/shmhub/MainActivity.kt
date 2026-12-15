@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.core.content.edit
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -34,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
 class MainActivity : ComponentActivity() {
+    private val other by viewModels<ShmConnection>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -47,7 +50,10 @@ class MainActivity : ComponentActivity() {
                 surface = Color.White, surfaceVariant = Color(0xFFE9EFFB),
                 onSurfaceVariant = Color(0xFF52617A), onSurface = Color(0xFF11213C)
             )
-            MaterialTheme(colorScheme = scheme) { Hub() }
+            MaterialTheme(colorScheme = scheme) {
+                if (other.stage == Stage.DEMO) Hub(other::disconnect)
+                else ShmScreen(other, window)
+            }
         }
     }
 }
@@ -63,7 +69,7 @@ fun Brand() {
 }
 
 @Composable
-private fun Hub() {
+private fun Hub(connect: () -> Unit) {
     val prefs = LocalContext.current.getSharedPreferences("hub", 0)
     var panel by remember { mutableStateOf(prefs.getString("panel", "")!!.split('|').panelOrDefault()) }
     var history by rememberSaveable { mutableStateOf(homePage) }
@@ -115,7 +121,7 @@ private fun Hub() {
                 else Box(Modifier.padding(horizontal = 6.dp)) { Brand() }
                 Text(title, Modifier.padding(start = 5.dp).weight(1f), fontSize = 21.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Демо", Modifier.clip(CircleShape).background(colors.surfaceVariant)
+                Text("Демо", Modifier.clip(CircleShape).clickable(onClick = connect).background(colors.surfaceVariant)
                     .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 IconButton(onClick = {
@@ -166,7 +172,7 @@ private fun Hub() {
                 if (page == panelPage) Panel(panel) { next ->
                     panel = next
                     prefs.edit { putString("panel", next.joinToString("|")) }
-                } else Pages(page, open, searchRequested) { searchRequested = false }
+                } else Pages(page, open, connect, searchRequested) { searchRequested = false }
             }
         }
     }

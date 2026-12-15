@@ -311,7 +311,7 @@ private fun Directory(page: String, open: Open, searchRequested: Boolean, onFocu
 }
 
 @Composable
-fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
+fun Pages(page: String, open: Open, connect: () -> Unit, searchRequested: Boolean, onFocused: () -> Unit) {
     when (page) {
         catalogPage, eventsPage -> return CatalogList(page, open, searchRequested, onFocused)
         payPage -> return SearchableList(open, searchRequested, onFocused, "ID платежа",
@@ -341,7 +341,10 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
             }
             page.startsWith("event:") -> EventDetails(requireNotNull(id), open)
             page == menuPage -> {
-                Group { Item(panelPage, icon = pageIcon(panelPage)) { open(panelPage) } }
+                Group {
+                    Item("Подключить OTHER", "Только чтение", icon = Icons.Default.Lock, onClick = connect)
+                    Item(panelPage, icon = pageIcon(panelPage)) { open(panelPage) }
+                }
                 sections.forEach { section ->
                     if (section.children.isEmpty()) {
                         Spacer(Modifier.height(10.dp))

@@ -28,6 +28,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -115,7 +116,8 @@ internal fun HubField(
     leadingIcon: (@Composable () -> Unit)? = null, trailingIcon: (@Composable () -> Unit)? = null,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
-    label: String? = null, code: Boolean = false
+    label: String? = null, code: Boolean = false,
+    visualTransformation: VisualTransformation = VisualTransformation.None
 ) {
     var focus by remember { mutableStateOf(false) }
     val border by animateColorAsState(if (focus) colors.primary else colors.onSurfaceVariant.copy(alpha = .16f),
@@ -129,6 +131,7 @@ internal fun HubField(
                 .semantics { if (label != null) contentDescription = label }
                 .clip(fieldShape).background(colors.surface).border(if (focus) 1.5.dp else 1.dp, border, fieldShape),
             keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
             cursorBrush = SolidColor(colors.primary), singleLine = singleLine,
             textStyle = TextStyle(color = colors.onSurface, fontSize = if (code) 14.sp else 16.sp,
                 lineHeight = 22.sp, fontFamily = if (code) FontFamily.Monospace else FontFamily.Default),
