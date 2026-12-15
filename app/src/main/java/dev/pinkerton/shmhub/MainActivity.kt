@@ -83,10 +83,18 @@ private fun Hub() {
         page.startsWith("account:") -> "Аккаунт"
         page.startsWith("owned:") -> "Аккаунты"
         page.startsWith("payment:") -> "Просмотр платежа"
+        page.startsWith("service:") -> "Услуга #" + page.substringAfter(':')
+        page.startsWith("withdrawal:") -> "Списание #" + page.substringAfter(':')
         page.startsWith("job:") -> "Задача #"+page.substringAfter(':')
         page == homePage -> "SHM Hub"
         page == profilesPage -> usersPage
         else -> page.substringAfterLast('/')
+    }
+    val searchTitle = when (page) {
+        payPage -> "Поиск платежей"
+        servicesPage -> "Поиск услуг"
+        withdrawalsPage -> "Поиск списаний"
+        else -> "Поиск пользователей"
     }
     val current = panelSelection(page, panel)
     Scaffold(
@@ -105,11 +113,11 @@ private fun Hub() {
                     if (page == menuPage) open(panelPage)
                     else {
                         searchRequested = true
-                        if (page != usersPage && page != profilesPage && page != payPage) open(profilesPage)
+                        if (page !in listOf(usersPage, profilesPage, payPage, servicesPage, withdrawalsPage)) open(profilesPage)
                     }
                 }) {
                     if (page == menuPage) Icon(pageIcon(panelPage), panelPage)
-                    else Icon(Icons.Default.Search, if (page == payPage) "Поиск платежей" else "Поиск пользователей")
+                    else Icon(Icons.Default.Search, searchTitle)
                 }
             }
         },

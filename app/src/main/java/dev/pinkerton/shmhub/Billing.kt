@@ -3,7 +3,7 @@ package dev.pinkerton.shmhub
 import java.text.NumberFormat
 import java.util.Locale
 
-data class User(val id: Int, val name: String, val tariff: String)
+data class User(val id: Int, val name: String)
 data class Account(val userId: Int, val type: String, val value: String, val primary: Boolean = false)
 data class Payment(
     val id: Int,
@@ -16,34 +16,45 @@ data class Payment(
     fun signedAmount() = if (amount > 0) "+${amount.rubles()}" else amount.rubles()
 }
 
-enum class PaymentFilter(val label: String) {
-    USER("Пользователь"), ID("ID")
+enum class IdFilter(val label: String) {
+    USER("Пользователь"), ID("ID"), SERVICE("US ID")
 }
 
-data class Task(val id: Int, val userId: Int, val event: String, val time: String, val error: Boolean = false)
+data class Task(
+    val id: Int, val userId: Int, val event: String, val time: String, val error: Boolean = false,
+    val serviceId: Int? = null, val failure: String? = null
+)
 
 class Billing(
     val users: List<User>,
     val accounts: List<Account>,
     val payments: List<Payment>,
-    val tasks: List<Task>
+    val tasks: List<Task>,
+    val ledger: ServiceLedger = ServiceLedger()
 ) {
     private val byId = users.associateBy { it.id }
     private val byPaymentId = payments.associateBy { it.id }
+    init {
+        require(ledger.services.all { it.userId in byId })
+        require(tasks.all { it.serviceId == null || ledger.service(it.serviceId).userId == it.userId })
+    }
+
     fun payment(id: Int) = byPaymentId.getValue(id)
-    fun findPayments(query: String, filter: PaymentFilter = PaymentFilter.USER): List<Payment> {
+    fun findPayments(query: String, filter: IdFilter = IdFilter.USER): List<Payment> {
         if (query.isBlank()) return payments
         val id = query.trim().toIntOrNull() ?: return emptyList()
         return when (filter) {
-            PaymentFilter.USER -> payments.filter { it.userId == id }
-            PaymentFilter.ID -> listOfNotNull(byPaymentId[id])
+            IdFilter.USER -> payments.filter { it.userId == id }
+            IdFilter.ID -> listOfNotNull(byPaymentId[id])
+            IdFilter.SERVICE -> emptyList()
         }
     }
 
     fun user(id: Int) = byId.getValue(id)
     fun accountsOf(id: Int) = accounts.filter { it.userId == id }
     fun login(id: Int) = accountsOf(id).firstOrNull { it.primary }?.value.orEmpty()
-    fun balance(id: Int) = payments.filter { it.userId == id }.sumOf { it.amount } - 300
+    fun balance(id: Int) = payments.filter { it.userId == id }.sumOf { it.amount } -
+        ledger.withdrawalsOf(id).sumOf { it.debit }
     fun find(query: String): List<User> {
         val text = query.trim().removePrefix("#").removePrefix("@")
         return users.filter { u ->
@@ -58,13 +69,13 @@ fun Int.rubles() = NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru-RU"
 
 val demo = Billing(
     users = listOf(
-        User(40096, "Анна Власова", "Семейный"),
-        User(40097, "Илья Миронов", "Базовый"),
-        User(40098, "София Орлова", "Базовый"),
-        User(40099, "Максим Котов", "Семейный"),
-        User(40100, "Денис Ким", "Базовый"),
-        User(40101, "Вера Белова", "Базовый"),
-        User(40102, "Тимур Алиев", "Базовый")
+        User(40096, "Анна Власова"),
+        User(40097, "Илья Миронов"),
+        User(40098, "София Орлова"),
+        User(40099, "Максим Котов"),
+        User(40100, "Денис Ким"),
+        User(40101, "Вера Белова"),
+        User(40102, "Тимур Алиев")
     ),
     accounts = listOf(
         "vlasova", "miron", "sofia", "maxkot", "dkim", "belova", "timur"
@@ -89,11 +100,12 @@ val demo = Billing(
         Payment(9301, 40099, 400, 10, "09:12", "СБП")
     ),
     tasks = listOf(
-        Task(8124, 40096, "CREATE", "14:28", true),
+        Task(8124, 40096, "CREATE", "14:28", true, 2956, "Сервер не ответил за 15 с"),
         Task(8123, 40096, "PAYMENT", "14:28"),
-        Task(8122, 40097, "PROLONGATE", "14:16"),
+        Task(8122, 40097, "PROLONGATE", "14:16", serviceId = 2964),
         Task(8121, 40098, "PAYMENT", "13:52")
-    )
+    ),
+    ledger = demoLedger()
 )
 
 data class Section(val title: String, val children: List<String> = emptyList())
@@ -138,6 +150,8 @@ fun panelSelection(page: String, panel: List<String>): String {
         page.startsWith("user:") -> profilesPage
         page.startsWith("owned:") || page.startsWith("account:") -> accountsPage
         page.startsWith("payment:") -> payPage
+        page.startsWith("service:") -> servicesPage
+        page.startsWith("withdrawal:") -> withdrawalsPage
         page.startsWith("job:") -> "Задачи/Текущие задачи"
         else -> page
     }

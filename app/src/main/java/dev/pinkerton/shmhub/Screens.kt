@@ -43,7 +43,7 @@ fun Group(content: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun Label(value: String) {
+fun Label(value: String) {
     Text(value, Modifier.padding(start = 4.dp, top = 21.dp, bottom = 10.dp),
         fontWeight = FontWeight.Bold, fontSize = 18.sp)
 }
@@ -125,7 +125,7 @@ private fun Dashboard(open: Open) {
     Spacer(Modifier.height(14.dp))
     Group {
         Item("Общее количество пользователей", value = demo.users.size.toString()) { open(usersPage) }
-        Item("Услуги пользователей", value = demo.users.size.toString()) { open("Пользователи/Услуги пользователей") }
+        Item("Услуги пользователей", value = demo.ledger.roots.size.toString()) { open(servicesPage) }
         Item("Текущие задачи", value = "1 ошибка", icon = Icons.Default.Warning, error = true) { open("job:8124") }
     }
     Label("Платежи")
@@ -148,13 +148,22 @@ private fun PaymentLine(payment: Payment, showIds: Boolean = false, open: Open) 
 }
 
 @Composable
-private fun Payments(open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
-    var filter by rememberSaveable { mutableStateOf(PaymentFilter.USER) }
+private fun <T> SearchableList(
+    open: Open,
+    searchRequested: Boolean,
+    onFocused: () -> Unit,
+    idHint: String,
+    serviceFilter: String? = null,
+    find: (String, IdFilter) -> List<T>,
+    itemId: (T) -> Int,
+    line: @Composable (T, Open) -> Unit
+) {
+    var filter by rememberSaveable { mutableStateOf(IdFilter.USER) }
     var query by rememberSaveable { mutableStateOf("") }
     val focus = LocalFocusManager.current
     val requester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    val matches = remember(query, filter) { demo.findPayments(query, filter) }
+    val matches = remember(query, filter) { find(query, filter) }
     LaunchedEffect(searchRequested) {
         if (searchRequested) {
             requester.requestFocus()
@@ -163,12 +172,12 @@ private fun Payments(open: Open, searchRequested: Boolean, onFocused: () -> Unit
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PaymentFilter.entries.forEach { option ->
+        Row(Modifier.horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IdFilter.entries.filter { it != IdFilter.SERVICE || serviceFilter != null }.forEach { option ->
                 FilterChip(
                     selected = filter == option,
                     onClick = { filter = option },
-                    label = { Text(option.label) },
+                    label = { Text(if (option == IdFilter.SERVICE) serviceFilter.orEmpty() else option.label) },
                     leadingIcon = if (filter == option) {
                         { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }
                     } else null
@@ -183,7 +192,13 @@ private fun Payments(open: Open, searchRequested: Boolean, onFocused: () -> Unit
             },
             modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp).focusRequester(requester),
             singleLine = true,
-            placeholder = { Text(if (filter == PaymentFilter.USER) "ID пользователя" else "ID платежа") },
+            placeholder = {
+                Text(when (filter) {
+                    IdFilter.USER -> "ID пользователя"
+                    IdFilter.ID -> idHint
+                    IdFilter.SERVICE -> serviceFilter.orEmpty()
+                })
+            },
             leadingIcon = { Icon(Icons.Default.Search, null) },
             trailingIcon = if (query.isNotEmpty()) {
                 { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Очистить") } }
@@ -196,11 +211,13 @@ private fun Payments(open: Open, searchRequested: Boolean, onFocused: () -> Unit
             Group { Item("Нет данных") }
         } else {
             Surface(shape = RoundedCornerShape(19.dp), color = colors.surface) {
-                LazyColumn {
-                    items(matches, key = { it.id }) { payment ->
-                        PaymentLine(payment, showIds = true) { target ->
-                            focus.clearFocus()
-                            open(target)
+                key(query, filter) {
+                    LazyColumn {
+                        items(matches, key = { itemId(it) }) { entry ->
+                            line(entry) { target ->
+                                focus.clearFocus()
+                                open(target)
+                            }
                         }
                     }
                 }
@@ -225,16 +242,10 @@ private fun Profile(user: User, open: Open) {
         }
     }
     Label("Услуги пользователей")
-    Group { ServiceLine(user, open) }
+    Group { demo.ledger.servicesOf(user.id).forEach { ServiceLine(it, open) } }
+    UserWithdrawals(user.id, open)
     Label("Платежи")
     Group { demo.payments.filter { it.userId == user.id }.forEach { PaymentLine(it, open = open) } }
-}
-
-@Composable
-private fun ServiceLine(user: User, open: Open) {
-    val issue = demo.tasks.firstOrNull { it.error && it.userId == user.id }
-    if (issue != null) Item(user.tariff, "В обработке · 2 из 3", "Ошибка", error = true) { open("job:${issue.id}") }
-    else Item(user.tariff, "Активна", "300 ₽")
 }
 
 @Composable
@@ -298,9 +309,19 @@ private fun Directory(page: String, open: Open, searchRequested: Boolean, onFocu
 
 @Composable
 fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
-    if (page == payPage) {
-        Payments(open, searchRequested, onFocused)
-        return
+    when (page) {
+        payPage -> return SearchableList(open, searchRequested, onFocused, "ID платежа",
+            find = demo::findPayments, itemId = { it.id }) { payment, navigate ->
+            PaymentLine(payment, showIds = true, open = navigate)
+        }
+        servicesPage -> return SearchableList(open, searchRequested, onFocused, "ID услуги пользователя",
+            "ID услуги", demo.ledger::findServices, { it.id }) { service, navigate ->
+            ServiceLine(service, navigate)
+        }
+        withdrawalsPage -> return SearchableList(open, searchRequested, onFocused, "ID списания",
+            "US ID", demo.ledger::findWithdrawals, { it.id }) { withdrawal, navigate ->
+            WithdrawalLine(withdrawal, navigate)
+        }
     }
     val id = page.substringAfter(':', "").toIntOrNull()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
@@ -344,10 +365,10 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
                     Item("Дата", value = "${p.day} декабря · ${p.time}")
                     Item(demo.user(p.userId).name, "Пользователь #${p.userId}") { open("user:${p.userId}") }
                 }
+                UserWithdrawals(p.userId, open)
             }
-            page == "Пользователи/Услуги пользователей" -> Group {
-                demo.users.forEach { u -> Item(u.name, u.tariff) { open("user:${u.id}") } }
-            }
+            page.startsWith("service:") -> ServiceDetails(demo.ledger.service(requireNotNull(id)), open)
+            page.startsWith("withdrawal:") -> WithdrawalDetails(demo.ledger.withdrawal(requireNotNull(id)), open)
             page == tasksPage || page == "Задачи/Текущие задачи" || page == "Задачи/Архив задач" -> {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     sections.first { it.title == tasksPage }.children.forEach { name ->
@@ -367,7 +388,10 @@ fun Pages(page: String, open: Open, searchRequested: Boolean, onFocused: () -> U
                 Group {
                     Item("Событие", value = task.event)
                     Item("Статус", value = if (task.error) "Ошибка" else "Успешно", error = task.error)
-                    if (task.error) Item("Резервный доступ", "Сервер не ответил за 15 с")
+                    task.serviceId?.let { serviceId ->
+                        val service = demo.ledger.service(serviceId)
+                        Item(service.name, task.failure.orEmpty()) { open("service:$serviceId") }
+                    }
                     Item(demo.user(task.userId).name, "Пользователь #${task.userId}") { open("user:${task.userId}") }
                 }
                 Label("Платежи")

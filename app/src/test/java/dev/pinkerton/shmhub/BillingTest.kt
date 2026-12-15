@@ -73,7 +73,7 @@ class BillingTest {
         assertTrue(demo.findPayments("4009").isEmpty())
         assertTrue(demo.findPayments("810042701").isEmpty())
         assertTrue(demo.findPayments("Анна").isEmpty())
-        assertEquals(demo.payments, demo.findPayments("", PaymentFilter.ID))
+        assertEquals(demo.payments, demo.findPayments("", IdFilter.ID))
         assertTrue(demo.findPayments("9999999999999999999").isEmpty())
     }
 
@@ -82,7 +82,7 @@ class BillingTest {
         val second = first.copy(id = 73, userId = 81, amount = -3500)
         val data = Billing(emptyList(), emptyList(), listOf(first, second), emptyList())
         assertEquals(listOf(first), data.findPayments("73"))
-        assertEquals(listOf(second), data.findPayments("73", PaymentFilter.ID))
+        assertEquals(listOf(second), data.findPayments("73", IdFilter.ID))
         assertEquals(second, data.payment(73))
         assertEquals("0 ₽", first.signedAmount())
         assertEquals((-3500).rubles(), second.signedAmount())
