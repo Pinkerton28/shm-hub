@@ -1,0 +1,226 @@
+package dev.pinkerton.shmhub
+
+import android.os.Bundle
+import androidx.core.content.edit
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.*
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            val scheme = if (isSystemInDarkTheme()) darkColorScheme(
+                primary = Color(0xFF96B4FF), background = Color(0xFF0F1727),
+                surface = Color(0xFF141F32), surfaceVariant = Color(0xFF202F46),
+                onSurfaceVariant = Color(0xFFB2BED2), onSurface = Color(0xFFF0F4FF)
+            ) else lightColorScheme(
+                primary = Color(0xFF2554BB), background = Color(0xFFF4F6FA),
+                surface = Color.White, surfaceVariant = Color(0xFFE9EFFB),
+                onSurfaceVariant = Color(0xFF52617A), onSurface = Color(0xFF11213C)
+            )
+            MaterialTheme(colorScheme = scheme) { Hub() }
+        }
+    }
+}
+
+typealias Open = (String) -> Unit
+val colors @Composable get() = MaterialTheme.colorScheme
+
+fun pageIcon(page: String) = when (page.substringAfterLast('/')) {
+    homePage -> Icons.Default.Home
+    usersPage, "Профили" -> Icons.Default.Person
+    "Платежи" -> Icons.Default.ShoppingCart
+    tasksPage, "Текущие задачи" -> Icons.AutoMirrored.Filled.List
+    "Настройки", "Конфигурация" -> Icons.Default.Settings
+    "Аккаунты" -> Icons.Default.AccountCircle
+    "Сервера" -> Icons.Default.Build
+    "SHM Cloud" -> Icons.Default.Star
+    menuPage -> Icons.Default.Menu
+    else -> Icons.Default.Info
+}
+
+@Composable
+fun Brand() {
+    Box(Modifier.size(37.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF101D38)), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.hub_mark), null, Modifier.requiredSize(49.dp))
+    }
+}
+
+@Composable
+private fun Hub() {
+    val prefs = LocalContext.current.getSharedPreferences("hub", 0)
+    var panel by remember { mutableStateOf(prefs.getString("panel", "")!!.split('|').panelOrDefault()) }
+    var history by rememberSaveable { mutableStateOf(homePage) }
+    val savedPages = rememberSaveableStateHolder()
+    val page = history.substringAfterLast('|')
+    val hasBack = history.contains('|')
+    val open: Open = { target ->
+        val path = history.split('|')
+        val existing = path.indexOf(target)
+        history = if (existing < 0) "$history|$target" else path.take(existing + 1).joinToString("|")
+    }
+    val back: () -> Unit = { history = history.substringBeforeLast('|', homePage) }
+    BackHandler(hasBack, back)
+    val title = when {
+        page.startsWith("user:") -> "Пользователь #"+page.substringAfter(':')
+        page.startsWith("account:") -> "Аккаунт"
+        page.startsWith("owned:") -> "Аккаунты"
+        page.startsWith("payment:") -> "Просмотр платежа"
+        page.startsWith("job:") -> "Задача #"+page.substringAfter(':')
+        page == homePage -> "SHM Hub"
+        page == "Пользователи/Профили" -> usersPage
+        else -> page.substringAfterLast('/')
+    }
+    val current = history.split('|').lastOrNull { it in panel || it == menuPage }
+    Scaffold(
+        containerColor = colors.background,
+        topBar = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp).height(62.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (hasBack) IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+                else Box(Modifier.padding(horizontal = 6.dp)) { Brand() }
+                Text(title, Modifier.padding(start = 5.dp).weight(1f), fontSize = 21.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("Демо", Modifier.clip(CircleShape).background(colors.surfaceVariant)
+                    .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
+                    fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = { open(if (page == menuPage) panelPage else "Пользователи/Профили") }) {
+                    if (page == menuPage) Icon(Icons.Default.Settings, panelPage)
+                    else Icon(Icons.Default.Search, "Поиск пользователей")
+                }
+            }
+        },
+        bottomBar = {
+            Surface(color = colors.surface) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(vertical = 7.dp)) {
+                    (panel + menuPage).forEach { route ->
+                        val active = route == current
+                        val label = route.substringAfterLast('/')
+                        val ink = if (active) colors.primary else colors.onSurfaceVariant
+                        Column(Modifier.weight(if (label.length >= 10) 1.36f else 1f)
+                            .selectableTab(active) {
+                                history = if (route == homePage) homePage else "$homePage|$route"
+                            }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Box(Modifier.size(52.dp, 30.dp).clip(CircleShape)
+                                .background(if (active) colors.surfaceVariant else Color.Transparent),
+                                contentAlignment = Alignment.Center) {
+                                if (route == payPage) Icon(painterResource(R.drawable.payments), null, tint = ink)
+                                else Icon(pageIcon(route), null, tint = ink)
+                            }
+                            Text(label, color = ink, fontSize = 11.sp, maxLines = 1,
+                                fontWeight = FontWeight.Medium, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
+    ) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
+            savedPages.SaveableStateProvider(page) {
+                if (page == panelPage) Panel(panel) { next ->
+                    panel = next
+                    prefs.edit { putString("panel", next.joinToString("|")) }
+                } else Pages(page, open)
+            }
+        }
+    }
+}
+
+private fun Modifier.selectableTab(active: Boolean, click: () -> Unit) =
+    semantics { selected = active }.clickable(role = Role.Tab, onClick = click)
+
+@Composable
+fun Panel(panel: List<String>, change: (List<String>) -> Unit) {
+    var slot by rememberSaveable { mutableIntStateOf(-1) }
+    val latest by rememberUpdatedState(panel)
+    var dragging by remember { mutableIntStateOf(-1) }
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(18.dp)) {
+        Caption("Удерживайте значок слева для перемещения. Нажмите на название, чтобы заменить раздел.")
+        Spacer(Modifier.height(16.dp))
+        Group {
+            panel.forEachIndexed { index, target ->
+                Row(Modifier.fillMaxWidth().height(70.dp)
+                    .background(if (dragging == index) colors.surfaceVariant else colors.surface),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(52.dp).semantics {
+                        contentDescription = "Переместить $target"
+                        customActions = listOf(-1, 1).mapNotNull { dir ->
+                            val other = index + dir
+                            if (other !in panel.indices) null else CustomAccessibilityAction(
+                                if (dir < 0) "Выше" else "Ниже") {
+                                change(panel.replaceSlot(index, panel[other])); true
+                            }
+                        }
+                    }.pointerInput(index) {
+                        var y = 0f
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { dragging = index; y = 0f },
+                            onDragEnd = { dragging = -1 }, onDragCancel = { dragging = -1 }
+                        ) { event, amount ->
+                            event.consume()
+                            y += amount.y
+                            val next = (index + kotlin.math.round(y / 70.dp.toPx()).toInt()).coerceIn(0, 3)
+                            if (next != dragging && dragging in 0..3) {
+                                val list = latest.toMutableList()
+                                list.add(next, list.removeAt(dragging))
+                                change(list)
+                                dragging = next
+                            }
+                        }
+                    }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Default.Menu, null, tint = colors.onSurfaceVariant)
+                    }
+                    Row(Modifier.weight(1f).fillMaxHeight().clickable { slot = index }.padding(end = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Text(target.replace("/", " / "), Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+                    }
+                }
+            }
+            Item(menuPage, icon = Icons.Default.Lock)
+        }
+        TextButton(onClick = { change(defaultPanel) }) { Text("Восстановить стандартную панель") }
+    }
+    if (slot >= 0) AlertDialog(
+        onDismissRequest = { slot = -1 },
+        title = { Text("Выберите раздел") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                destinations.forEach { option ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        change(panel.replaceSlot(slot, option)); slot = -1
+                    }.padding(vertical = 14.dp)) {
+                        Text(option.replace("/", " / "), Modifier.weight(1f))
+                        if (panel[slot] == option) Icon(Icons.Default.Check, null)
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { slot = -1 }) { Text("Отмена") } }
+    )
+}

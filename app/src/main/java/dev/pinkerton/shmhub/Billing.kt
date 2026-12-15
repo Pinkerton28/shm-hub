@@ -1,0 +1,105 @@
+package dev.pinkerton.shmhub
+
+import java.text.NumberFormat
+import java.util.Locale
+
+data class User(val id: Int, val name: String, val tariff: String)
+data class Account(val userId: Int, val type: String, val value: String, val primary: Boolean = false)
+data class Payment(val userId: Int, val amount: Int, val day: Int, val time: String, val system: String)
+data class Task(val id: Int, val userId: Int, val event: String, val time: String, val error: Boolean = false)
+
+class Billing(
+    val users: List<User>,
+    val accounts: List<Account>,
+    val payments: List<Payment>,
+    val tasks: List<Task>
+) {
+    private val byId = users.associateBy { it.id }
+    fun user(id: Int) = byId.getValue(id)
+    fun accountsOf(id: Int) = accounts.filter { it.userId == id }
+    fun login(id: Int) = accountsOf(id).firstOrNull { it.primary }?.value.orEmpty()
+    fun balance(id: Int) = payments.filter { it.userId == id }.sumOf { it.amount } - 300
+    fun find(query: String): List<User> {
+        val text = query.trim().removePrefix("#").removePrefix("@")
+        return users.filter { u ->
+            u.id.toString().contains(text) || u.name.contains(text, true) ||
+                accountsOf(u.id).any { it.value.contains(text, true) }
+        }
+    }
+    fun totals(days: IntRange) = days.map { day -> payments.filter { it.day == day }.sumOf { it.amount } }
+}
+
+fun Int.rubles() = NumberFormat.getIntegerInstance(Locale.forLanguageTag("ru-RU")).format(this) + " ₽"
+
+val demo = Billing(
+    users = listOf(
+        User(40096, "Анна Власова", "Семейный"),
+        User(40097, "Илья Миронов", "Базовый"),
+        User(40098, "София Орлова", "Базовый"),
+        User(40099, "Максим Котов", "Семейный"),
+        User(40100, "Денис Ким", "Базовый"),
+        User(40101, "Вера Белова", "Базовый"),
+        User(40102, "Тимур Алиев", "Базовый")
+    ),
+    accounts = listOf(
+        "vlasova", "miron", "sofia", "maxkot", "dkim", "belova", "timur"
+    ).flatMapIndexed { i, login ->
+        val id = 40096 + i
+        listOf(
+            Account(id, "Логин", login, true),
+            Account(id, "E-Mail", "$login@example.test"),
+            Account(id, "Telegram", (810042701 + i).toString()),
+            Account(id, "Телефон", "+7 000 000 00 00")
+        ).take(listOf(4, 2, 3, 1, 2, 3, 2)[i])
+    },
+    payments = listOf(
+        Payment(40096, 500, 16, "14:28", "ЮKassa"),
+        Payment(40097, 900, 16, "14:16", "СБП"),
+        Payment(40098, 300, 16, "13:52", "ЮKassa"),
+        Payment(40099, 600, 15, "13:22", "СБП"),
+        Payment(40100, 300, 14, "12:57", "ЮKassa"),
+        Payment(40101, 450, 13, "11:23", "ЮKassa"),
+        Payment(40102, 300, 12, "10:14", "СБП"),
+        Payment(40097, 850, 11, "17:45", "ЮKassa"),
+        Payment(40099, 400, 10, "09:12", "СБП")
+    ),
+    tasks = listOf(
+        Task(8124, 40096, "CREATE", "14:28", true),
+        Task(8123, 40096, "PAYMENT", "14:28"),
+        Task(8122, 40097, "PROLONGATE", "14:16"),
+        Task(8121, 40098, "PAYMENT", "13:52")
+    )
+)
+
+data class Section(val title: String, val children: List<String> = emptyList())
+
+val sections = listOf(
+    Section("Главная"), Section("Аналитика"),
+    Section("Пользователи", listOf("Профили", "Аккаунты", "Группы", "Персональные данные",
+        "Услуги пользователей", "Списания", "Платежи", "Бонусы", "Хранилище", "Промокоды")),
+    Section("Услуги", listOf("Каталог", "События")),
+    Section("Сервера", listOf("Список", "Группы", "Ключи")),
+    Section("Задачи", listOf("Очереди", "Текущие задачи", "Архив задач")),
+    Section("Настройки", listOf("Шаблоны", "Конфигурация", "Логи API")),
+    Section("Топология"), Section("SHM Cloud")
+)
+
+val destinations = sections.flatMap { group ->
+    listOf(group.title) + group.children.map { "${group.title}/$it" }
+}
+const val usersPage = "Пользователи"
+const val payPage = "Пользователи/Платежи"
+const val accountsPage = "Пользователи/Аккаунты"
+const val tasksPage = "Задачи"
+const val homePage = "Главная"
+const val menuPage = "Меню"
+const val panelPage = "Настроить панель"
+val defaultPanel = listOf(homePage, usersPage, payPage, tasksPage)
+fun List<String>.panelOrDefault() = takeIf { size == 4 && distinct().size == 4 && all { it in destinations } } ?: defaultPanel
+fun List<String>.replaceSlot(index: Int, target: String): List<String> {
+    val result = toMutableList()
+    val other = indexOf(target)
+    if (other >= 0) result[other] = this[index]
+    result[index] = target
+    return result.panelOrDefault()
+}

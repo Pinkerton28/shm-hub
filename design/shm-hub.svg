@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 82 82">
+<rect width="82" height="82" rx="20" fill="#101D38"/>
+<g transform="translate(-13 -13)">
+<path fill="#70E8CF" transform="rotate(0 54 54)" fill-rule="evenodd" d="M64.46 30 A8 8 0 1 1 64.46 41 H45 A3.75 3.75 0 0 0 45 48.5 H55.7 L49.35 59.5 H45 A14.75 14.75 0 0 1 45 30 Z M70.27 32.5 A3 3 0 1 0 70.27 38.5 A3 3 0 1 0 70.27 32.5 Z"/>
+<path fill="#769DFF" transform="rotate(180 54 54)" fill-rule="evenodd" d="M64.46 30 A8 8 0 1 1 64.46 41 H45 A3.75 3.75 0 0 0 45 48.5 H55.7 L49.35 59.5 H45 A14.75 14.75 0 0 1 45 30 Z M70.27 32.5 A3 3 0 1 0 70.27 38.5 A3 3 0 1 0 70.27 32.5 Z"/>
+</g></svg>

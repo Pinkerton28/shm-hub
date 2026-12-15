@@ -1,0 +1,299 @@
+package dev.pinkerton.shmhub
+
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.*
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.*
+
+@Composable
+fun Caption(text: String) {
+    Text(text, color = colors.onSurfaceVariant, fontSize = 14.sp, lineHeight = 20.sp)
+}
+
+@Composable
+fun Group(content: @Composable ColumnScope.() -> Unit) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp), color = colors.surface) {
+        Column(content = content)
+    }
+}
+
+@Composable
+private fun Label(value: String) {
+    Text(value, Modifier.padding(start = 4.dp, top = 21.dp, bottom = 10.dp),
+        fontWeight = FontWeight.Bold, fontSize = 18.sp)
+}
+
+@Composable
+fun Item(
+    name: String, note: String = "", value: String = "", icon: ImageVector? = null,
+    error: Boolean = false, onClick: (() -> Unit)? = null
+) {
+    Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+        .heightIn(min = 53.dp).padding(horizontal = 15.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (icon != null) Icon(icon, null, tint = if (error) colors.error else colors.primary, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp)
+            if (note.isNotBlank()) Text(note, color = colors.onSurfaceVariant, fontSize = 13.sp, lineHeight = 19.sp)
+        }
+        if (value.isNotEmpty()) Text(value, color = if (error) colors.error else colors.onSurface,
+            fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+        if (onClick != null) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null,
+            Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun Dashboard(open: Open) {
+    val days = 10..16
+    val amounts = remember { demo.totals(days) }
+    var cursor by rememberSaveable { mutableIntStateOf(-1) }
+    val sea = Color(0xFF70E8CF)
+    Surface(shape = RoundedCornerShape(24.dp), color = Color(0xFF101D38), contentColor = Color.White) {
+        Column(Modifier.fillMaxWidth().padding(19.dp)) {
+            Text(if (cursor < 0) "Платежи за последние 7 дней" else "Платежи · ${days.first + cursor} декабря",
+                fontSize = 14.sp, color = Color(0xFFBDCBE7))
+            Text((amounts.getOrNull(cursor) ?: amounts.sum()).rubles(), fontSize = 36.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+            Spacer(Modifier.height(14.dp))
+            Box {
+                Canvas(Modifier.fillMaxWidth().height(104.dp)) {
+                    val dx = size.width / amounts.size
+                    val points = amounts.mapIndexed { i, amount ->
+                        Offset((i + .5f) * dx, size.height * (.97f - .86f * amount / amounts.max()))
+                    }
+                    val curve = Path().apply {
+                        moveTo(points.first().x, points.first().y)
+                        points.zipWithNext().forEach { (a, b) ->
+                            val x = (a.x + b.x) / 2
+                            cubicTo(x, a.y, x, b.y, b.x, b.y)
+                        }
+                    }
+                    repeat(3) {
+                        val y = size.height * (.1f + it * .42f)
+                        drawLine(Color.White.copy(alpha = .12f), Offset(0f, y), Offset(size.width, y))
+                    }
+                    drawPath(curve, sea, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+                    curve.lineTo(points.last().x, size.height)
+                    curve.lineTo(points.first().x, size.height)
+                    curve.close()
+                    drawPath(curve, Brush.verticalGradient(listOf(sea.copy(alpha = .23f), Color.Transparent)))
+                    points.forEachIndexed { index, point ->
+                        drawCircle(sea, if (index == cursor) 6.dp.toPx() else 3.dp.toPx(), point)
+                        if (index == cursor) drawCircle(Color(0xFF101D38), 3.dp.toPx(), point)
+                    }
+                }
+                Row {
+                    days.forEachIndexed { index, day ->
+                        Box(Modifier.weight(1f).height(133.dp).clip(RoundedCornerShape(8.dp))
+                            .background(if (index == cursor) sea.copy(alpha = .09f) else Color.Transparent)
+                            .clickable { cursor = if (index == cursor) -1 else index },
+                            contentAlignment = Alignment.BottomCenter) {
+                            Text(day.toString(), fontSize = 13.sp, color = if (index == cursor) sea else Color(0xFFBDCBE7))
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Spacer(Modifier.height(14.dp))
+    Group {
+        Item("Общее количество пользователей", value = demo.users.size.toString()) { open(usersPage) }
+        Item("Услуги пользователей", value = demo.users.size.toString()) { open("Пользователи/Услуги пользователей") }
+        Item("Текущие задачи", value = "1 ошибка", icon = Icons.Default.Warning, error = true) { open("job:8124") }
+    }
+    Label("Платежи")
+    Group {
+        demo.payments.take(3).forEach { PaymentLine(it, open) }
+        TextButton(onClick = { open(payPage) }, modifier = Modifier.padding(start = 7.dp)) { Text("Все платежи") }
+    }
+}
+
+@Composable
+private fun PaymentLine(payment: Payment, open: Open) {
+    Item(demo.user(payment.userId).name, "${payment.time} · ${payment.system}", "+${payment.amount.rubles()}") {
+        open("payment:${demo.payments.indexOf(payment)}")
+    }
+}
+
+@Composable
+private fun Profile(user: User, open: Open) {
+    val accounts = demo.accountsOf(user.id)
+    Group {
+        Column(Modifier.padding(17.dp)) {
+            Text(user.name, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Caption("${demo.login(user.id)} · #${user.id}")
+            Spacer(Modifier.height(17.dp))
+            Caption("Баланс")
+            Text(demo.balance(user.id).rubles(), fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        }
+        Item("Управлять аккаунтами", value = accounts.size.toString(), icon = Icons.Default.AccountCircle) {
+            open("owned:${user.id}")
+        }
+    }
+    Label("Услуги пользователей")
+    Group { ServiceLine(user, open) }
+    Label("Платежи")
+    Group { demo.payments.filter { it.userId == user.id }.forEach { PaymentLine(it, open) } }
+}
+
+@Composable
+private fun ServiceLine(user: User, open: Open) {
+    val issue = demo.tasks.firstOrNull { it.error && it.userId == user.id }
+    if (issue != null) Item(user.tariff, "В обработке · 2 из 3", "Ошибка", error = true) { open("job:${issue.id}") }
+    else Item(user.tariff, "Активна", "300 ₽")
+}
+
+@Composable
+private fun Directory(page: String, open: Open) {
+    val owner = page.substringAfter(':', "").toIntOrNull()
+    val isAccount = page == accountsPage || owner != null
+    var query by rememberSaveable { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    if (owner == null) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            sections.first { it.title == usersPage }.children.forEach { child ->
+                val key = "$usersPage/$child"
+                val selected = key == page || page == usersPage && child == "Профили"
+                FilterChip(selected, { if (!selected) open(key) }, { Text(child) })
+            }
+        }
+    } else {
+        Item(demo.user(owner).name, "User ID · $owner") { open("user:$owner") }
+    }
+    OutlinedTextField(
+        value = query, onValueChange = { query = it }, singleLine = true,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        leadingIcon = { Icon(Icons.Default.Search, null) },
+        trailingIcon = if (query.isBlank()) null else {
+            { IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Очистить") } }
+        },
+        placeholder = { Text(if (isAccount) "Фильтр..." else "Глобальный поиск по пользователям...", fontSize = 13.sp) },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        shape = RoundedCornerShape(17.dp)
+    )
+    Group {
+        if (isAccount) {
+            val matches = demo.accounts.filter { a ->
+                (owner == null || owner == a.userId) &&
+                    "${a.type} ${a.value} ${a.userId} ${demo.user(a.userId).name}".contains(query.trim().removePrefix("#"), true)
+            }
+            if (matches.isEmpty()) Item("Нет данных")
+            matches.forEach { a ->
+                val main = if (a.primary) " · основной" else ""
+                Item(a.value, "${a.type}$main · #${a.userId}") { open("account:${demo.accounts.indexOf(a)}") }
+            }
+        } else {
+            val matches = demo.find(query)
+            if (matches.isEmpty()) Item("Нет данных")
+            matches.forEach { u ->
+                Item(u.name, "#${u.id} · ${demo.login(u.id)}", demo.balance(u.id).rubles()) { open("user:${u.id}") }
+            }
+        }
+    }
+}
+
+@Composable
+fun Pages(page: String, open: Open) {
+    val id = page.substringAfter(':', "").toIntOrNull()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp)) {
+        when {
+            page == homePage -> Dashboard(open)
+            page == menuPage -> {
+                Group { Item(panelPage, icon = Icons.Default.Settings) { open(panelPage) } }
+                sections.forEach { section ->
+                    if (section.children.isEmpty()) {
+                        Spacer(Modifier.height(10.dp))
+                        Group { Item(section.title, icon = pageIcon(section.title)) { open(section.title) } }
+                    } else {
+                        Label(section.title)
+                        Group {
+                            section.children.forEach { name ->
+                                Item(name) { open("${section.title}/$name") }
+                            }
+                        }
+                    }
+                }
+            }
+            page == usersPage || page == "Пользователи/Профили" || page == accountsPage ||
+                page.startsWith("owned:") -> Directory(page, open)
+            page.startsWith("user:") -> Profile(demo.user(requireNotNull(id)), open)
+            page.startsWith("account:") -> {
+                val a = demo.accounts[requireNotNull(id)]
+                Group {
+                    Item("Аккаунт", a.value)
+                    Item("Тип", value = a.type)
+                    Item("Основной", value = if (a.primary) "Да" else "Нет")
+                    Item(demo.user(a.userId).name, "Открыть профиль пользователя · #${a.userId}") { open("user:${a.userId}") }
+                }
+            }
+            page == payPage -> Group { demo.payments.forEach { PaymentLine(it, open) } }
+            page.startsWith("payment:") -> {
+                val p = demo.payments[requireNotNull(id)]
+                Group {
+                    Item("Сумма", value = p.amount.rubles())
+                    Item("Плат. система", value = p.system)
+                    Item("Дата", value = "${p.day} декабря · ${p.time}")
+                    Item(demo.user(p.userId).name, "Пользователь #${p.userId}") { open("user:${p.userId}") }
+                }
+            }
+            page == "Пользователи/Услуги пользователей" -> Group {
+                demo.users.forEach { u -> Item(u.name, u.tariff) { open("user:${u.id}") } }
+            }
+            page == tasksPage || page == "Задачи/Текущие задачи" || page == "Задачи/Архив задач" -> {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    sections.first { it.title == tasksPage }.children.forEach { name ->
+                        FilterChip(page == "Задачи/$name" || page == tasksPage && name == "Текущие задачи",
+                            { open("Задачи/$name") }, { Text(name) })
+                    }
+                }
+                Group {
+                    demo.tasks.filter { it.error == (page != "Задачи/Архив задач") }.forEach { t ->
+                        Item(t.event, "${demo.user(t.userId).name} · ${t.time}",
+                            if (t.error) "Ошибка" else "Успешно", error = t.error) { open("job:${t.id}") }
+                    }
+                }
+            }
+            page.startsWith("job:") -> {
+                val task = demo.tasks.first { it.id == id }
+                Group {
+                    Item("Событие", value = task.event)
+                    Item("Статус", value = if (task.error) "Ошибка" else "Успешно", error = task.error)
+                    if (task.error) Item("Резервный доступ", "Сервер не ответил за 15 с")
+                    Item(demo.user(task.userId).name, "Пользователь #${task.userId}") { open("user:${task.userId}") }
+                }
+                Label("Платежи")
+                Group { demo.payments.filter { it.userId == task.userId }.forEach { PaymentLine(it, open) } }
+            }
+            else -> {
+                val group = sections.firstOrNull { it.title == page }
+                val links = group?.children.orEmpty().ifEmpty {
+                    if (page == "SHM Cloud") listOf("Подписка", "Платежные системы", "Конвертер валют") else emptyList()
+                }
+                if (links.isNotEmpty()) Group {
+                    links.forEach { Item(it) { open("$page/$it") } }
+                } else Group { Item(page.replace("/", " / "), "Раздел пока недоступен в демо-версии.") }
+            }
+        }
+        Spacer(Modifier.height(18.dp))
+    }
+}
