@@ -59,7 +59,8 @@ class ShmApiTest {
             "admin/user/pay", "admin/user/service/statuses", "admin/cloud/template/import", "admin/user/service/spool", "admin/service/children",
             "admin/spool/statuses", "admin/console.cgi", "system/locations", "admin/system/locations",
             "user/otp", "user/passkey", "user/password-auth", "admin/user/payment",
-            "admin/user/passwd", "admin/user/session", "admin/config/cli")
+            "admin/user/passwd", "admin/user/session", "admin/config/cli","admin/service/order",
+            "admin/user/service/stop","admin/user/service/activate","admin/user/service/change")
         assertEquals(publicAndBase + ReadSection.entries.map { it.endpoint.path },
             Endpoint.entries.map { it.path }.toSet())
     }

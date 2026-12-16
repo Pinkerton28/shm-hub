@@ -84,9 +84,20 @@ internal fun ShmData(
         return
     }
     val page = readPage(route) ?: return
+    var createPayment by remember { mutableStateOf(false) }
+    var paymentRevision by remember { mutableIntStateOf(0) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    if (createPayment) StartBillingAction(connection,owner,true,{ createPayment = false }) {
+        createPayment = false
+        paymentRevision++
+        android.widget.Toast.makeText(context,it.message,android.widget.Toast.LENGTH_SHORT).show()
+    }
     fun showPayment(row: ShmPayment) = open(BillingTarget(CardKind.PAYMENT, row.id, row.user).route)
     if (owner != null && page == ReadPage.PAYMENTS) {
-        ProfilePayments(connection, owner, revision) { showPayment(it) }
+        Column(Modifier.fillMaxSize()) {
+            TextButton(onClick = { createPayment = true }, enabled = !connection.busy) { Text("Начислить платеж") }
+            key(paymentRevision) { ProfilePayments(connection, owner, revision) { showPayment(it) } }
+        }
     } else Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (connection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (connection.error.isNotEmpty()) {
@@ -138,6 +149,9 @@ internal fun ShmData(
                 Spacer(Modifier.height(18.dp))
             }
         } else {
+            if (page == ReadPage.PAYMENTS) {
+                TextButton(onClick = { createPayment = true }, enabled = !connection.busy) { Text("Начислить платеж") }
+            }
             LiveList(connection, page, searchRequested, onFocused, open, { open("user:${it.id}") }, { showPayment(it) })
         }
     }

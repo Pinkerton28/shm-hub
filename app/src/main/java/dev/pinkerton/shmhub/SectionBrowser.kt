@@ -85,6 +85,7 @@ internal fun SectionBrowser(
     val current = navigation.current
     val query = current.query
     val section = query.section
+    var ordering by remember(query) { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var result by remember(query, reload) { mutableStateOf<ReadResult?>(null) }
     var selected by remember(query, reload) { mutableStateOf<ReadRow?>(null) }
@@ -171,6 +172,9 @@ internal fun SectionBrowser(
                     HubTab(query.months == months, { load(query.copy(months = months)) }, { Text(label) })
                 }
             }
+        }
+        if (section == ReadSection.SERVICES && query.field != "parent") {
+            TextButton(onClick = { ordering = true }, enabled = !connection.busy) { Text("Новая услуга пользователя") }
         }
         if (section == ReadSection.CATALOG) {
             Row {
@@ -273,6 +277,14 @@ internal fun SectionBrowser(
                     }
                 }
             }
+        }
+    }
+    if (ordering) {
+        val owner = profileId ?: query.value.takeIf { query.field == "user_id" }?.toLongOrNull()?.takeIf { it > 0 }
+        StartBillingAction(connection,owner,false,{ ordering = false }) { result ->
+            ordering = false
+            reload++
+            result.service?.let { open(it.route) }
         }
     }
     current.record?.let { record ->

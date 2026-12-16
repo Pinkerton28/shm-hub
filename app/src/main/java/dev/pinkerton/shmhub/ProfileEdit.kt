@@ -170,7 +170,7 @@ internal fun prepareProfileChange(
     return ProfileChange(edit,columns,settings,changes,warnings)
 }
 
-private fun mergeUserSettings(target: JSONObject, patch: JSONObject) {
+internal fun mergeUserSettings(target: JSONObject, patch: JSONObject) {
     for (key in patch.keys()) {
         val value = patch.get(key)
         when {

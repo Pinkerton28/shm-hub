@@ -35,7 +35,8 @@ internal data class BillingTarget(val kind: CardKind, val id: Long, val owner: L
 internal class CardLine(val label: String, val text: String, val route: String? = null)
 internal class BillingCard(
     val heading: String, val amount: String, val fields: List<CardLine>,
-    val links: List<CardLine>, val json: String? = null, val catalog: CatalogDetails? = null
+    val links: List<CardLine>, val json: String? = null, val catalog: CatalogDetails? = null,
+    val snapshot: LedgerSnapshot? = null
 )
 
 private fun JSONObject.text(key: String) = if (isNull(key)) "" else optString(key)
@@ -97,7 +98,7 @@ internal fun loadBillingCard(
             record("Услуга", CardKind.TARIFF, tariff, name)
             record("Услуга пользователя", CardKind.SERVICE, row.number("user_service_id"))
             if (owner > 0) account("Платежи", payPage)
-            return BillingCard("Итого", row.sum("total"), fields, links)
+            return BillingCard("Итого", row.sum("total"), fields, links, snapshot = ledgerSnapshot(target,row))
         }
         CardKind.TARIFF -> return tariffCard(row, get)
         CardKind.EVENT -> return eventCard(row, get)
@@ -140,7 +141,7 @@ internal fun loadBillingCard(
                     else -> tasks.joinToString("\n") { joinInfo("#" + it.text("id"), it.text("status").statusTitle(), it.date("created")) }
                 })
             }
-            return BillingCard(name.ifBlank { "Услуга #$id" }, status.statusTitle(), fields, links, row.maskedSettings())
+            return BillingCard(name.ifBlank { "Услуга #$id" }, status.statusTitle(), fields, links, row.maskedSettings(), snapshot = ledgerSnapshot(target,row))
         }
     }
 }

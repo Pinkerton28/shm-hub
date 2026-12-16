@@ -31,6 +31,10 @@ internal enum class Endpoint(val path: String) {
     ADMIN_LOCATIONS("admin/system/locations"),
     PROFILES("admin/user/profile"),
     SERVICES("admin/user/service"),
+    ORDER("admin/service/order"),
+    STOP("admin/user/service/stop"),
+    ACTIVATE("admin/user/service/activate"),
+    CHANGE("admin/user/service/change"),
     SERVICE_TASKS("admin/user/service/spool"),
     WITHDRAWALS("admin/user/service/withdraw"),
     BONUSES("admin/user/bonus"),
@@ -152,6 +156,24 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
 
+    private class LedgerWrite(val command: LedgerCommand) : Write {
+        override val method = command.action.method
+    }
+
+    fun availablePlans(): List<PlanOption> = request(Endpoint.CATALOG,mapOf("limit" to "0"))
+        .objects("data").filter { it.field("deleted").yesNo() != "Да" }.map { it.planOption() }
+
+    fun ledger(): LedgerGateway = LedgerGateway({ endpoint,params -> request(endpoint,params) }) { command, body ->
+        try {
+            val reply = transfer(command.action.endpoint,command.query(),body,update = LedgerWrite(command))
+            JSONObject(reply.toString(Charsets.UTF_8))
+        } catch (e: ConnectionIssue) {
+            throw e
+        } catch (_: Exception) {
+            fail("Нет подтверждения от SHM. Проверьте результат перед повтором.")
+        }
+    }
+
     private class ActionWrite(val command: ProfileCommand) : Write {
         override val method = command.action.method
     }
@@ -204,7 +226,12 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is ActionWrite) {
+        if (update is LedgerWrite) {
+            val cmd = update.command
+            check(storage == null && consoleEnd == null && endpoint == cmd.action.endpoint && query == cmd.query())
+            check(if (cmd.action == LedgerAction.DELETE) body == null && cmd.snapshot?.target?.kind == CardKind.SERVICE
+                else body != null && body.requiredId("user_id") == cmd.owner)
+        } else if (update is ActionWrite) {
             val cmd = update.command
             check(storage == null && consoleEnd == null && endpoint == cmd.action.endpoint && query == cmd.query())
             check(if (cmd.action == ProfileAction.DELETE) body == null && cmd.id > 1
@@ -254,6 +281,17 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = update?.method ?: "GET"
 
             val status = conn.responseCode
+            if (update is LedgerWrite && status in 400..599 && status != 401) {
+                if (status == 403) fail("Нет прав на это действие.")
+                val reason = conn.errorStream?.bufferedReader()?.use { reader ->
+                    val buffer = CharArray(2048)
+                    String(buffer,0,reader.read(buffer).coerceAtLeast(0))
+                }.orEmpty()
+                if ("from the past" in reason) fail("Списание за прошлый период нельзя изменить.")
+                if ("Not enough money" in reason) fail("Недостаточно средств.")
+                if ("Can't delete service" in reason) fail("Удалить можно только заблокированную или неоплаченную услугу.")
+                fail("SHM не подтвердил операцию (HTTP $status). Проверьте карточку.")
+            }
             if (update is ActionWrite && status in 400..599 && status != 401) {
                 if (status == 403) fail("Недостаточно прав для этой операции.")
                 if (update.command.action == ProfileAction.DELETE && status == 400) {

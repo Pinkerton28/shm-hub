@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.repeatOnLifecycle
 
 internal fun initialQuery(section: ReadSection, owner: Long?, service: BillingTarget?): ReadQuery {
     if (owner == null) return ReadQuery(section)
@@ -24,6 +25,9 @@ internal fun initialQuery(section: ReadSection, owner: Long?, service: BillingTa
 
 @Composable
 internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, revision: Int, open: Open) {
+    var editing by remember(target,revision) { mutableStateOf<LedgerAction?>(null) }
+    var saved by remember(target,revision) { mutableIntStateOf(0) }
+    var notice by remember(target,revision) { mutableStateOf("") }
     var settings by remember(target) { mutableStateOf(false) }
     var source by remember(target) { mutableStateOf(false) }
     var command by remember(target) { mutableStateOf(false) }
@@ -32,10 +36,28 @@ internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, rev
         CardKind.TARIFF -> "Конфигурация"
         else -> "Settings"
     }
-    CardData(connection, target.id, revision, fetch = { it.billingCard(target) }) { card ->
+    CardData(connection, target.id, revision, saved, fetch = { it.billingCard(target) }) { card ->
         val extra = card.catalog
+        val snapshot = card.snapshot
+        editing?.let { action ->
+            LedgerForm(connection,action,card,null,{ editing = null }) {
+                editing = null
+                notice = it.message
+                saved++
+            }
+        }
+        if (snapshot?.status == "PROGRESS" && editing == null) {
+            val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+            LaunchedEffect(target,saved,lifecycle) {
+                lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                    kotlinx.coroutines.delay(3000)
+                    saved++
+                }
+            }
+        }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 30.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (notice.isNotBlank()) item { Text(notice,color = colors.primary) }
             item {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp), color = colors.surfaceVariant) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -43,6 +65,17 @@ internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, rev
                         if (target.kind == CardKind.TARIFF) Caption("Стоимость")
                         Text(card.amount, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold,
                             color = if (card.amount.startsWith("-")) colors.error else colors.onSurface)
+                    }
+                }
+            }
+            if (snapshot != null && snapshot.actions().isNotEmpty()) item {
+                Group {
+                    for (action in snapshot.actions().filterNot { it == LedgerAction.DELETE }) {
+                        val label = when (action) {
+                            LedgerAction.WITHDRAW, LedgerAction.EDIT -> "Изменить"
+                            else -> action.submit
+                        }
+                        Item(label) { editing = action }
                     }
                 }
             }
@@ -106,6 +139,9 @@ internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, rev
                         Item(line.label, line.text) { open(requireNotNull(line.route)) }
                     }
                 }
+            }
+            if (snapshot != null && LedgerAction.DELETE in snapshot.actions()) item {
+                HubAction({ editing = LedgerAction.DELETE },Modifier.fillMaxWidth(),danger = true) { Text("Удалить") }
             }
         }
         if (source && extra != null) SourceViewer(extra.template, SourceRef.Local(extra.template), connection) { source = false }

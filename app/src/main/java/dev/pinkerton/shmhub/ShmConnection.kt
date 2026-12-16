@@ -352,6 +352,22 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun updateLedger(command: LedgerCommand, preview: ChargePreview?, complete: (LedgerResult) -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.ledger().apply(command,preview) }
+            complete(result)
+            if (users?.rows?.any { it.id == command.owner } == true) {
+                val current = withContext(Dispatchers.IO) { api.users(command.owner.toString()) }.rows.singleOrNull()
+                if (current != null) users = users?.let { page ->
+                    page.copy(rows = page.rows.map { if (it.id == current.id) current else it })
+                }
+            }
+            timestamp()
+        }
+    }
+
     fun profileAction(command: ProfileCommand, complete: (ProfileResult) -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)

@@ -91,6 +91,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val accessId = if (live && page.startsWith("user-group:"))
         page.substringAfter(':').toLongOrNull()?.takeIf { it > 0 } else null
     val server = if (live) ServerTarget.parse(page) else null
+    val hasActions = profileRouteEditable(page, origin, card)
     val paths = remember { mutableMapOf<String, SectionNavigation>() }
     SideEffect { paths.keys.retainAll(history.split('|').toSet()) }
     val profile = live && page.startsWith("user:")
@@ -149,7 +150,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                 Text(title, Modifier.padding(start = 5.dp).weight(1f), fontSize = 21.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val badge = if (live) Modifier else Modifier.clickable(onClick = connect)
-                if (!live || !profile && remoteSection(page) != ReadSection.CONFIG) Text(if (live) "Только чтение" else "Демо",
+                if (!live || !hasActions) Text(if (live) "Только чтение" else "Демо",
                     Modifier.clip(CircleShape).then(badge).background(colors.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -316,3 +317,9 @@ fun Panel(panel: List<String>, change: (List<String>) -> Unit) {
         leading = { Icon(pageIcon(it), null, Modifier.size(22.dp), tint = colors.primary) }
     ) { change(panel.replaceSlot(slot, it)) }
 }
+
+
+private fun profileRouteEditable(page: String, origin: String, card: BillingTarget?): Boolean =
+    page.startsWith("user:") || remoteSection(page) == ReadSection.CONFIG || page == payPage ||
+        page == servicesPage && !origin.startsWith("service:") ||
+        card?.kind == CardKind.SERVICE || card?.kind == CardKind.WITHDRAWAL
