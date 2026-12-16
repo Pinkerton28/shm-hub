@@ -21,8 +21,23 @@ private fun actionName(value: String) = when (value) {
 internal fun UserGroupScreen(connection: ShmConnection, id: Long, revision: Int) {
     var search by remember(id) { mutableStateOf("") }
     val sections = remember(id) { mutableStateMapOf<String, Boolean>() }
-    CardData(connection, id, revision, fetch = { it.accessGroup(id) }) { result ->
+    var removing by remember(id) { mutableStateOf<Boolean?>(null) }
+    var deleted by remember(id) { mutableStateOf(false) }
+    var saved by remember(id) { mutableIntStateOf(0) }
+    var notice by remember(id) { mutableStateOf("") }
+    if (deleted) {
+        Text(notice,Modifier.padding(16.dp))
+        return
+    }
+    CardData(connection, id, revision, saved, fetch = { it.accessGroup(id) }) { result ->
         val group = result.group
+        removing?.let { delete ->
+            GroupForm(connection,group,delete,{ removing = null }) {
+                removing = null
+                notice = it
+                if (delete) deleted = true else saved++
+            }
+        }
         val term = search.trim()
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 30.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -43,6 +58,13 @@ internal fun UserGroupScreen(connection: ShmConnection, id: Long, revision: Int)
                         "deny" -> "Запретить всё, кроме перечисленных ниже правил"
                         else -> group.policy
                     })
+                }
+            }
+            if (notice.isNotBlank()) item { Text(notice,color = colors.primary) }
+            if (id > 1L) item {
+                Group {
+                    if (group.rules != null) Item("Изменить") { removing = false }
+                    if (id > 2L) Item("Удалить",error = true) { removing = true }
                 }
             }
             if (id == 1L) item { Caption("Это системная группа администраторов. Она не может быть изменена или удалена.") }

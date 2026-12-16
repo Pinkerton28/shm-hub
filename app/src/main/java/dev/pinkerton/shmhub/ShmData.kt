@@ -185,7 +185,20 @@ private fun LiveList(
         focus.clearFocus()
         connection.refresh(page, offset)
     }
-    if (users) UserSectionLinks(openSection)
+    if (users) {
+        UserSectionLinks(openSection)
+        var creating by remember { mutableStateOf(false) }
+        var notice by remember { mutableStateOf("") }
+        TextButton(onClick = { creating = true },enabled = !connection.busy) { Text(PeopleKind.USER.title) }
+        if (creating) PeopleForm(connection,PeopleKind.USER,null,null,false,{ creating = false }) {
+            creating = false
+            notice = it
+        }
+        if (notice.isNotBlank()) HubOverlay("Профили",{ notice = "" },bottom = true,secure = true) {
+            Text(notice)
+            HubAction({ notice = "" },Modifier.fillMaxWidth()) { Text("Закрыть") }
+        }
+    }
     if (!users) Row {
         listOf(true, false).forEach { owner ->
             HubTab(connection.byUser == owner, {

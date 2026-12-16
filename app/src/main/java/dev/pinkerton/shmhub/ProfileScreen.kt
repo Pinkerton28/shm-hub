@@ -188,6 +188,10 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
             ClientRecordScreen(connection, selected, { route ->
                 account = null
                 if (route != "user:$id") open(route)
+            },{ message ->
+                notice = message
+                account = null
+                saved++
             }) { account = null }
         }
         if (json && user.settings != null) {

@@ -352,6 +352,21 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun updatePeople(change: PeopleChange, complete: (String) -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.people().apply(change) }
+            complete(result)
+            if (change.kind == PeopleKind.USER || change.kind == PeopleKind.ACCOUNT) {
+                val search = userSearch.trim().removePrefix("#")
+                if (change.kind == PeopleKind.USER) userOffset = 0
+                users = withContext(Dispatchers.IO) { api.users(search,userOffset) }
+            }
+            timestamp()
+        }
+    }
+
     fun updateTask(change: TaskChange, complete: (String) -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)

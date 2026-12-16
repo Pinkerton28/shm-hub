@@ -90,6 +90,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 } else if (!sent && !connection.busy) {
                     sent = true
                     when (change) {
+                        is PeopleChange -> connection.updatePeople(change,done)
                         is TaskChange -> connection.updateTask(change,done)
                         is ServerChange -> connection.updateServer(change,done)
                         is RecordChange -> connection.updateRecord(change,done)

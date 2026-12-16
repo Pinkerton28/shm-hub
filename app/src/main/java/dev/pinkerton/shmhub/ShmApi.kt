@@ -167,6 +167,17 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
 
+    private class PeopleWrite(val change: PeopleChange,val params: Map<String,String>) : Write {
+        override val method = change.method
+    }
+
+    fun people() = PeopleGateway({ endpoint,params -> request(endpoint,params) }) { change,params,body ->
+        JSONObject(transfer(change.endpoint,params,body,update = PeopleWrite(change,params)).toString(Charsets.UTF_8))
+    }
+
+    fun permissionOptions(admin:Boolean) = groupPermissions(UserGroup(0,"",admin,"allow",emptyList()),
+        request(if (admin) Endpoint.ADMIN_LOCATIONS else Endpoint.USER_LOCATIONS,mapOf("limit" to "0")))
+
     private class TaskWrite(val change: TaskChange) : Write {
         override val method = change.action.method
     }
@@ -290,7 +301,13 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is TaskWrite) {
+        if (update is PeopleWrite) {
+            val change = update.change
+            check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == update.params)
+            check((body == null) == change.delete)
+            if (change.owner != null) check(if (change.delete) query["user_id"] == change.owner.toString()
+                else body?.getLong("user_id") == change.owner)
+        } else if (update is TaskWrite) {
             val change = update.change
             check(storage == null && consoleEnd == null && endpoint == change.action.endpoint && query == change.query)
             check((body == null) == (change.action == TaskAction.DELETE))
@@ -371,7 +388,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = update?.method ?: "GET"
 
             val status = conn.responseCode
-            if ((update is RecordWrite || update is CatalogWrite || update is ServerWrite || update is TaskWrite) && status in 400..599 && status != 401) {
+            if ((update is RecordWrite || update is CatalogWrite || update is ServerWrite || update is TaskWrite || update is PeopleWrite) && status in 400..599 && status != 401) {
                 if (status == 403) fail("Нет прав на это действие.")
                 fail("SHM не подтвердил операцию (HTTP $status). Обновите список перед повтором.")
             }

@@ -8,7 +8,7 @@ import java.time.ZoneId
 internal class ProfileAccount(
     override val owner: Long?, val type: String, val typeName: String, val login: String,
     val primary: Boolean, val verified: String?, val group: Long?, val expires: String,
-    val ips: List<String>, val settings: String?
+    val ips: List<String>, val settings: String?, val version: String = ""
 ) : ClientRecord {
     val label get() = typeName + if (primary) " · основной" else ""
     val identifier get() = when (type) {
@@ -63,12 +63,12 @@ internal fun account(row: JSONObject, now: LocalDateTime = LocalDateTime.now(Zon
     } else row.maskedSettings()
     return ProfileAccount(row.field("user_id").toLongOrNull()?.takeIf { it > 0 }, type, name, login,
         row.field("primary").yesNo() == "Да", verified, cfg?.field("gid")?.toLongOrNull()?.takeIf { it > 0 },
-        expires, ips, displaySettings)
+        expires, ips, displaySettings,configVersion(row))
 }
 
 internal class PersonalRecord(
     override val owner: Long?, val id: String, val created: String,
-    val fields: List<Pair<String, String>>, val document: String?, val syntax: String
+    val fields: List<Pair<String, String>>, val document: String?, val syntax: String, val version: String = ""
 ) : ClientRecord
 
 internal fun personalRecord(row: JSONObject): PersonalRecord {
@@ -93,7 +93,7 @@ internal fun personalRecord(row: JSONObject): PersonalRecord {
         else -> clean?.toString()
     }
     return PersonalRecord(row.field("user_id").toLongOrNull()?.takeIf { it > 0 }, row.field("id"), row.field("created"),
-        fields, doc, if (clean is JSONObject || clean is JSONArray) "JSON" else "Текст")
+        fields, doc, if (clean is JSONObject || clean is JSONArray) "JSON" else "Текст",configVersion(row))
 }
 
 internal class AccessRule(val uri: String, val methods: List<String>, val action: String) {
@@ -104,7 +104,7 @@ internal class AccessRule(val uri: String, val methods: List<String>, val action
 }
 
 internal class UserGroup(
-    val id: Long, val name: String, val admin: Boolean, val policy: String, val rules: List<AccessRule>?
+    val id: Long, val name: String, val admin: Boolean, val policy: String, val rules: List<AccessRule>?, val version: String = ""
 ) {
     fun decision(path: String, method: String): String {
         val known = rules ?: return "unknown"
@@ -127,7 +127,7 @@ internal fun userGroup(row: JSONObject): UserGroup {
             (0 until methods.length()).map { methods.optString(it) }, item.field("action"))
     }
     return UserGroup(id, row.field("name"), row.field("is_admin").yesNo() == "Да",
-        row.field("default_policy").ifBlank { "allow" }, rules)
+        row.field("default_policy").ifBlank { "allow" }, rules,configVersion(row))
 }
 
 internal class Permission(val path: String, val method: String, val summary: String, val action: String)

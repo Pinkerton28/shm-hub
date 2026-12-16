@@ -31,8 +31,14 @@ internal fun ClientRecordScreen(connection: ShmConnection, record: ClientRecord,
         HubOverlay(title, close, bottom = false, secure = true) {
             when (record) {
                 is ApiLog -> LogDetails(record, open)
-                is ProfileAccount -> AccountDetails(record, open)
-                is PersonalRecord -> PersonalDetails(record, open)
+                is ProfileAccount -> {
+                    AccountDetails(record, open)
+                    PeopleActions(connection,record,changed)
+                }
+                is PersonalRecord -> {
+                    PersonalDetails(record, open)
+                    PeopleActions(connection,record,changed)
+                }
                 is ClientRecord.Bonus -> BonusDetails(record, open)
                 is ClientRecord.Storage -> StorageDetails(record, connection, open, changed)
                 is ClientRecord.Promo -> {

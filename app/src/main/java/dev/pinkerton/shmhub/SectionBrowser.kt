@@ -85,6 +85,7 @@ internal fun SectionBrowser(
     val current = navigation.current
     val query = current.query
     val section = query.section
+    var newPerson by remember(current) { mutableStateOf<PeopleKind?>(null) }
     var newTask by remember(current) { mutableStateOf(false) }
     var newServer by remember(current) { mutableStateOf<ServerKind?>(null) }
     var newCatalog by remember(current) { mutableStateOf<CardKind?>(null) }
@@ -177,6 +178,9 @@ internal fun SectionBrowser(
                     HubTab(query.months == months, { load(query.copy(months = months)) }, { Text(label) })
                 }
             }
+        }
+        PeopleKind.entries.find { it.endpoint == section.endpoint && it != PeopleKind.USER }?.let { kind ->
+            TextButton(onClick = { newPerson = kind },enabled = !connection.busy) { Text(kind.title) }
         }
         if (section == ReadSection.JOBS) {
             TextButton(onClick = { newTask = true },enabled = !connection.busy) { Text(TaskAction.CREATE.title) }
@@ -311,6 +315,14 @@ internal fun SectionBrowser(
         current.record = null
         notice = message
         reload++
+    }
+    newPerson?.let { kind ->
+        fun finish(message:String) {
+            newPerson = null
+            changed(message)
+        }
+        if (kind == PeopleKind.GROUP) GroupForm(connection,null,false,{ newPerson = null },::finish)
+        else PeopleForm(connection,kind,profileId,null,false,{ newPerson = null },::finish)
     }
     if (newTask) TaskForm(connection,TaskAction.CREATE,null,profileId,{ newTask = false }) { message,_ ->
         newTask = false
