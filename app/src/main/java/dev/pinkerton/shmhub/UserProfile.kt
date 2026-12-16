@@ -38,13 +38,13 @@ internal fun protect(value: Any?, depth: Int = 0): Any {
     }
 }
 
-internal fun JSONObject.parsedSettings(): JSONObject? = when (val value = opt("settings")) {
+internal fun JSONObject.parsedSettings(key: String = "settings"): JSONObject? = when (val value = opt(key)) {
     is JSONObject -> value
     is String -> runCatching { JSONObject(value) }.getOrNull()
-    else -> if (isNull("settings")) JSONObject() else null
+    else -> if (isNull(key)) JSONObject() else null
 }
 
-internal fun JSONObject.maskedSettings(): String? = parsedSettings()?.let { (protect(it) as JSONObject).toString(2) }
+internal fun JSONObject.maskedSettings(key: String = "settings"): String? = parsedSettings(key)?.let { (protect(it) as JSONObject).toString(2) }
 
 private fun JSONObject.detail(key: String) = if (isNull(key)) "" else optString(key)
 private fun JSONObject.money(key: String) = detail(key).asMoney().ifBlank { "Не указано" }

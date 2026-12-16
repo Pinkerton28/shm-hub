@@ -83,7 +83,8 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val screen = history.substringAfterLast('|')
     val page = if (live) screen.substringAfter('>') else screen
     val origin = if (live) screen.substringBefore('>', "") else ""
-    val owner = origin.substringAfterLast(':').toLongOrNull()
+    val owner = if (origin.startsWith("user:") || origin.startsWith("service:"))
+        origin.substringAfterLast(':').toLongOrNull() else null
     val service = BillingTarget.parse(origin)?.takeIf { it.kind == CardKind.SERVICE }
     val card = if (live) BillingTarget.parse(page) else null
     val paths = remember { mutableMapOf<String, SectionNavigation>() }
@@ -210,7 +211,16 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                     if (card != null) BillingScreen(connection, card, revision, open)
                     else {
                         val navigation = remoteSection(page)?.takeUnless { it == ReadSection.TEMPLATES }?.let {
-                            paths.getOrPut(screen) { SectionNavigation(initialQuery(it, owner, service)) }
+                            paths.getOrPut(screen) {
+                                val query = when {
+                                    origin.startsWith("plan:") && it == ReadSection.SERVICES ->
+                                        ReadQuery(it, "service_id", origin.substringAfter(':'))
+                                    origin.startsWith("group:") && it == ReadSection.SERVER_GROUPS ->
+                                        ReadQuery(it, "group_id", origin.substringAfter(':'))
+                                    else -> initialQuery(it, owner, service)
+                                }
+                                SectionNavigation(query)
+                            }
                         }
                         ShmData(connection, page, open, searchRequested, owner, revision, navigation) { searchRequested = false }
                     }

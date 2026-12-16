@@ -6,6 +6,7 @@ internal enum class CardKind(val prefix: String, val endpoint: Endpoint, val fie
     SERVICE("service", Endpoint.SERVICES, "user_service_id"),
     WITHDRAWAL("withdrawal", Endpoint.WITHDRAWALS, "withdraw_id"),
     PAYMENT("payment", Endpoint.PAYMENTS, "id"),
+    EVENT("event", Endpoint.EVENTS, "id"),
     TARIFF("tariff", Endpoint.CATALOG, "service_id")
 }
 
@@ -16,6 +17,7 @@ internal data class BillingTarget(val kind: CardKind, val id: Long, val owner: L
         CardKind.WITHDRAWAL -> "Списание #$id"
         CardKind.PAYMENT -> "Просмотр платежа"
         CardKind.TARIFF -> "Услуга #$id"
+        CardKind.EVENT -> "Событие #$id"
     }
 
     companion object {
@@ -33,7 +35,7 @@ internal data class BillingTarget(val kind: CardKind, val id: Long, val owner: L
 internal class CardLine(val label: String, val text: String, val route: String? = null)
 internal class BillingCard(
     val heading: String, val amount: String, val fields: List<CardLine>,
-    val links: List<CardLine>, val json: String? = null
+    val links: List<CardLine>, val json: String? = null, val catalog: CatalogDetails? = null
 )
 
 private fun JSONObject.text(key: String) = if (isNull(key)) "" else optString(key)
@@ -55,7 +57,7 @@ internal fun loadBillingCard(
     }
     val row = rows.singleOrNull()?.takeIf { it.number(kind.field) == id }
         ?: throw ConnectionIssue.Failure("Запись не найдена")
-    if (kind != CardKind.TARIFF && row.text("user_id").toLongOrNull() != owner)
+    if (kind != CardKind.TARIFF && kind != CardKind.EVENT && row.text("user_id").toLongOrNull() != owner)
         throw ConnectionIssue.Failure("Пользователь не совпадает")
 
     val fields = mutableListOf<CardLine>()
@@ -66,7 +68,7 @@ internal fun loadBillingCard(
         if (key != null) link(label, joinInfo("#$key", name), BillingTarget(to, key, owner).route)
     }
     fun account(label: String, route: String) = link(label, "", "user:$owner>$route")
-    if (kind != CardKind.TARIFF) {
+    if (kind != CardKind.TARIFF && kind != CardKind.EVENT) {
         if (owner > 0) link("Пользователь", "#$owner", "user:$owner") else field("Пользователь", owner.toString())
     }
     val plan = row.child("services")
@@ -97,15 +99,8 @@ internal fun loadBillingCard(
             if (owner > 0) account("Платежи", payPage)
             return BillingCard("Итого", row.sum("total"), fields, links)
         }
-        CardKind.TARIFF -> {
-            field("ID услуги", id.toString())
-            field("Категория", row.text("category"))
-            field("Период услуги", row.text("period"))
-            field("Описание", row.text("descr"))
-            field("Доступна к заказу", row.text("allow_to_order").yesNo())
-            field("Удалена", row.text("deleted").yesNo())
-            return BillingCard(name.ifBlank { "Услуга #$id" }, row.sum("cost"), fields, links)
-        }
+        CardKind.TARIFF -> return tariffCard(row, get)
+        CardKind.EVENT -> return eventCard(row, get)
         CardKind.SERVICE -> {
             val status = row.text("status")
             val charge = row.child("withdraws")

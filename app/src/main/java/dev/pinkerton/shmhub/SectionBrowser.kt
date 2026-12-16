@@ -86,7 +86,7 @@ internal fun SectionBrowser(
     var selected by remember(query, reload) { mutableStateOf<ReadRow?>(null) }
     val term = current.term
     var field by remember(query) { mutableStateOf(query.field) }
-    var category by remember(query) { mutableStateOf("") }
+    val category by current.category
     var choosing by remember { mutableStateOf(false) }
     var loading by remember(query, reload) { mutableStateOf(true) }
     val focus = LocalFocusManager.current
@@ -227,7 +227,7 @@ internal fun SectionBrowser(
             }
             if (choosing) ChoiceSheet("Фильтр", chosen, listOf("") + categories,
                 ::categoryLabel, { choosing = false }) { selection ->
-                if (statuses.isEmpty()) category = selection
+                if (statuses.isEmpty()) current.selectCategory(selection)
                 else if (selection != query.status) load(query.copy(status = selection, offset = 0))
             }
             key(query, category, if (section.paged) "" else term) {
@@ -235,7 +235,7 @@ internal fun SectionBrowser(
                     LazyColumn(state = current.position) {
                         if (shown.isEmpty()) item { Item("Нет данных") }
                         itemsIndexed(shown) { _, row ->
-                            if (row.billing?.kind == CardKind.SERVICE) {
+                            if (row.billing?.kind == CardKind.SERVICE || row.hasChildren) {
                                 ServiceBranch(connection, row, current, emptyList()) { route ->
                                     focus.clearFocus()
                                     open(route)
@@ -306,10 +306,16 @@ internal fun ReadRow.matchesSearch(section: ReadSection, text: String): Boolean 
 internal class SectionLocation(val query: ReadQuery) {
     var record by mutableStateOf<ClientRecord?>(null)
     val expanded = mutableStateMapOf<Long, Boolean>()
+    val category = mutableStateOf("")
     var position by mutableStateOf(LazyListState())
         private set
     var term by mutableStateOf(if (query.section.paged || query.section == ReadSection.TEMPLATES) query.value else "")
         private set
+
+    fun selectCategory(value: String) {
+        if (value != category.value) position = LazyListState()
+        category.value = value
+    }
 
     fun changeTerm(value: String) {
         if (term != value && !query.section.paged) position = LazyListState()

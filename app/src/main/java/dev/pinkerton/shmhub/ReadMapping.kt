@@ -43,7 +43,7 @@ internal fun String.statusTitle() = when (this) {
 
 internal fun joinInfo(vararg values: String) = values.filter { it.isNotBlank() }.joinToString(" · ")
 
-internal fun readResponse(query: ReadQuery, reply: JSONObject): ReadResult {
+internal fun readResponse(query: ReadQuery, reply: JSONObject, groups: Map<String, JSONObject> = emptyMap()): ReadResult {
     val section = query.section
     val array = reply.optJSONArray("data")
     val obj = reply.optJSONObject("data") ?: array?.optJSONObject(0) ?: reply
@@ -51,7 +51,7 @@ internal fun readResponse(query: ReadQuery, reply: JSONObject): ReadResult {
     if (section == ReadSection.TOPOLOGY) return topologyRows(obj)
     if (!section.paged && section != ReadSection.TEMPLATES) return cloudRows(query, obj, array)
     val raw = array ?: throw ConnectionIssue.Failure("SHM не вернул список")
-    val rows = raw.objects().map { sectionRow(section, it) }
+    val rows = raw.objects().map { sectionRow(section, it, groups) }
     if (query.field == "user_id" && query.value.isNotEmpty() &&
         rows.any { it.userId != query.value.toLongOrNull() }) {
         throw ConnectionIssue.Failure("SHM вернул записи другого пользователя")
@@ -67,7 +67,7 @@ internal fun readResponse(query: ReadQuery, reply: JSONObject): ReadResult {
     return ReadResult(rows, reply.optInt("items", query.offset + rows.size))
 }
 
-private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
+private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String, JSONObject>): ReadRow {
     fun v(k: String) = row.field(k)
     val fields = mutableListOf<Pair<String, String>>()
     val links = mutableListOf<Pair<String, ReadQuery>>()
@@ -181,43 +181,21 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
         }
         ReadSection.CATALOG -> {
             val service = v("service_id")
-            val cfg = row.child("config")
-            note = joinInfo("#$service", v("category"), if (v("deleted").yesNo() == "Да") "Удалена" else "")
+            billing = service.toLongOrNull()?.let { BillingTarget(CardKind.TARIFF, it, 0) }
+            note = joinInfo("#$service", v("category"), if (v("deleted").yesNo() == "Да") "Удалена" else "",
+                if (v("allow_to_order").yesNo() == "Да") "Доступно к заказу" else "")
             value = v("cost").asMoney()
             filter = v("category")
-            show("service_id" to "ID", "category" to "Категория", "period" to "Период услуги", "next" to "Следующая услуга")
-            mapOf("allow_to_order" to "Доступно к заказу", "is_composite" to "Составная услуга",
-                "no_discount" to "Не применять скидки", "pay_in_credit" to "Списывать всегда (даже в минус)",
-                "pay_always" to "Всегда платная услуга").forEach { (k, label) -> add(label, v(k).yesNo()) }
-            mapOf("no_auto_renew" to "Не продлять автоматически", "order_only_once" to "Можно заказать только один раз",
-                "allow_partial_period" to "Разрешить частичное продление", "no_money_back" to "Не возвращать средства",
-                "allow_return_full_wd" to "Возвращать полную сумму при удалении").forEach { (k, label) ->
-                add(label, cfg.field(k).yesNo())
-            }
-            add("Процент оплаты бонусами", cfg.field("limit_bonus_percent"))
-            row.objects("children").forEach {
-                val child = it.field("service_id")
-                link(section, "service_id", child, "Дочерняя услуга #$child")
-            }
-            link(ReadSection.SERVICES, "service_id", service)
         }
         ReadSection.EVENTS -> {
+            billing = id.toLongOrNull()?.let { BillingTarget(CardKind.EVENT, it, 0) }
+            val options = row.parsedSettings()
             title = v("title").ifBlank { v("name") }
             val group = v("server_gid")
-            val template = settings.field("template_id")
             filter = v("name").uppercase()
-            note = joinInfo(filter, settings.field("category"), template)
-            value = settings.field("prio").let { if (it.isBlank()) "" else "№ $it" }
-            add("Тип", v("kind"))
-            add("Группа серверов", if (group == "0") "<AUTO>" else group)
-            add("Приоритет", settings.field("prio"))
-            add("Использовать", when {
-                template.isNotBlank() -> "Шаблон"
-                settings.has("cmd") -> "Команду"
-                else -> "Настройки сервера"
-            })
-            link(ReadSection.SERVER_GROUPS, "group_id", group)
-            link(ReadSection.TEMPLATES, "id", template)
+            note = joinInfo(eventLabel(v("name")), options?.field("category").orEmpty()) + "\n" +
+                joinInfo(groupLabel(group, groups[group]), options?.field("template_id").orEmpty())
+            value = options?.field("prio").orEmpty().let { if (it.isBlank()) "" else "№ $it" }
         }
         ReadSection.SERVERS -> {
             note = joinInfo("#" + v("server_id"), v("transport"), "Группа " + v("server_gid"))
@@ -305,7 +283,8 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
         if (section != ReadSection.ACCOUNTS) link(ReadSection.ACCOUNTS, "user_id", owner.toString(), "Аккаунты")
         if (section != ReadSection.SERVICES) link(ReadSection.SERVICES, "user_id", owner.toString())
     }
-    return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error, billing, record)
+    return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error, billing, record,
+        section == ReadSection.CATALOG && row.childTariffs().isNotEmpty())
 }
 
 private fun linkProviders(links: MutableList<Pair<String, ReadQuery>>) {

@@ -25,13 +25,22 @@ internal fun initialQuery(section: ReadSection, owner: Long?, service: BillingTa
 @Composable
 internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, revision: Int, open: Open) {
     var settings by remember(target) { mutableStateOf(false) }
+    var source by remember(target) { mutableStateOf(false) }
+    var command by remember(target) { mutableStateOf(false) }
+    val jsonTitle = when (target.kind) {
+        CardKind.EVENT -> "Настройки"
+        CardKind.TARIFF -> "Конфигурация"
+        else -> "Settings"
+    }
     CardData(connection, target.id, revision, fetch = { it.billingCard(target) }) { card ->
+        val extra = card.catalog
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 30.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             item {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp), color = colors.surfaceVariant) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(card.heading, color = colors.onSurfaceVariant, fontSize = 15.sp)
+                        if (target.kind == CardKind.TARIFF) Caption("Стоимость")
                         Text(card.amount, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold,
                             color = if (card.amount.startsWith("-")) colors.error else colors.onSurface)
                     }
@@ -48,10 +57,45 @@ internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, rev
                             line.label == "Описание" || line.text.length > 32) Item(line.label, line.text)
                         else FieldRow(line.label, line.text)
                     }
-                    if (target.kind == CardKind.SERVICE) {
+                    if (extra != null && extra.template.isNotBlank()) {
+                        Item("Шаблон", extra.template, icon = pageIcon(libraryPage)) { source = true }
+                    }
+                    if (extra != null && extra.command.isNotBlank()) {
+                        Item("Команда", "Посмотреть") { command = true }
+                    }
+                    if (target.kind == CardKind.SERVICE || extra != null) {
                         HorizontalDivider(color = colors.surfaceVariant)
-                        if (card.json != null) Item("Settings") { settings = true }
-                        else Item("Settings", "Не удалось прочитать настройки")
+                        if (card.json != null) Item(jsonTitle) { settings = true }
+                        else Item(jsonTitle, "Не удалось прочитать настройки")
+                    }
+                }
+            }
+            if (extra != null && target.kind == CardKind.TARIFF) {
+                item {
+                    Group {
+                        Item("Дочерние услуги", value = extra.children?.size?.toString().orEmpty())
+                        when {
+                            extra.children == null -> Item("Ошибка загрузки дочерних услуг")
+                            extra.children.isEmpty() -> Item("Нет дочерних услуг")
+                            else -> extra.children.forEach { child ->
+                                HorizontalDivider(color = colors.surfaceVariant)
+                                Item(child.title, child.note, child.value) { open(requireNotNull(child.billing).route) }
+                            }
+                        }
+                    }
+                }
+                item {
+                    Group {
+                        Item("Биллинг")
+                        HorizontalDivider(color = colors.surfaceVariant)
+                        extra.flags.forEach { flag ->
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                                Text(flag.label, Modifier.weight(1f), fontSize = 15.sp, lineHeight = 20.sp)
+                                Text(flag.text, color = if (flag.text == "Да") colors.primary else colors.onSurfaceVariant,
+                                    fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
                     }
                 }
             }
@@ -64,8 +108,11 @@ internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, rev
                 }
             }
         }
+        if (source && extra != null) SourceViewer(extra.template, SourceRef.Local(extra.template), connection) { source = false }
+        if (command && extra != null) ReadOnlyCode(target.title, "Команда",
+            remember(extra) { extra.command.lines() }, "Shell", { command = false })
         if (settings && card.json != null) {
-            ReadOnlyCode(target.title, "Settings", remember(card) { card.json.lines() }, "JSON", { settings = false })
+            ReadOnlyCode(target.title, jsonTitle, remember(card) { card.json.lines() }, "JSON", { settings = false })
         }
     }
 }
@@ -76,10 +123,12 @@ internal fun ServiceBranch(
 ) {
     val target = row.billing ?: return
     if (target.id in parents) return
-    val expanded = location.expanded[target.id] == true
+    val catalog = target.kind == CardKind.TARIFF
+    val canExpand = parents.size < 5 && (!catalog || row.hasChildren)
+    val expanded = canExpand && location.expanded[target.id] == true
     Column {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            if (parents.size < 5) IconButton(onClick = {
+            if (canExpand) IconButton(onClick = {
                 if (expanded) location.expanded.remove(target.id) else location.expanded[target.id] = true
             }) {
                 Icon(if (expanded) Icons.Default.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -87,11 +136,12 @@ internal fun ServiceBranch(
             }
             Item(row.title, row.note, row.value, error = row.problem) { open(target.route) }
         }
-        if (expanded && parents.size < 5) key(target.id) {
+        if (expanded) key(target.id) {
             Column(Modifier.fillMaxWidth().padding(start = 12.dp)) {
                 var offset by remember { mutableIntStateOf(0) }
                 CardData(connection, target.id, 0, offset, fetch = { api ->
-                    api.browse(initialQuery(ReadSection.SERVICES, target.owner, target).copy(offset = offset))
+                    if (catalog) ReadResult(api.childPlans(target.id))
+                    else api.browse(initialQuery(ReadSection.SERVICES, target.owner, target).copy(offset = offset))
                 }) { result ->
                     if (result.rows.isEmpty()) Text("Нет дочерних услуг", Modifier.padding(12.dp),
                         fontSize = 14.sp, color = colors.onSurfaceVariant)

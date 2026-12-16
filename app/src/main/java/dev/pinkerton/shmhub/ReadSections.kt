@@ -20,7 +20,8 @@ internal enum class ReadSection(
     STORAGE("Пользователи/Хранилище", Endpoint.STORAGE, mapOf("user_id" to "Пользователь", "name" to "Название")),
     PROMO("Пользователи/Промокоды", Endpoint.PROMO, mapOf("id" to "ID", "user_id" to "Создатель")),
     CATALOG(catalogPage, Endpoint.CATALOG, mapOf("service_id" to "ID", "name" to "Название", "category" to "Категория")),
-    EVENTS(eventsPage, Endpoint.EVENTS, mapOf("id" to "ID", "name" to "Событие", "server_gid" to "Группа серверов")),
+    EVENTS(eventsPage, Endpoint.EVENTS, mapOf("id" to "ID", "title" to "Название", "name" to "Событие",
+        "category" to "Категория", "template_id" to "Шаблон", "server_gid" to "Группа серверов", "kind" to "Тип")),
     SERVERS("Сервера/Список", Endpoint.SERVERS, mapOf("server_id" to "ID", "server_gid" to "Группа", "name" to "Имя")),
     SERVER_GROUPS("Сервера/Группы", Endpoint.SERVER_GROUPS, mapOf("group_id" to "ID", "name" to "Название")),
     KEYS("Сервера/Ключи", Endpoint.IDENTITIES, mapOf("id" to "ID")),
@@ -49,7 +50,7 @@ internal enum class ReadSection(
         else -> emptyList()
     }
 
-    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "name", "category", "method", "key") &&
+    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "name", "category", "method", "key", "title", "template_id", "kind") &&
         !(this == TEMPLATES && field == "id")
 }
 
@@ -87,6 +88,8 @@ internal data class ReadQuery(
                 require(field in section.filters && value.length <= 128)
                 if (section.numeric(field)) require(value.toLongOrNull() != null)
                 if (field == "parent") put("parent", value)
+                else if (section == ReadSection.EVENTS && field in setOf("category", "template_id"))
+                    filter.put("settings", JSONObject().put(field, containsFilter(value)))
                 else filter.put(field, if (section.numeric(field)) value else containsFilter(value))
             }
             if (subject != null) {
@@ -133,7 +136,7 @@ internal data class ReadRow(
     val links: List<Pair<String, ReadQuery>> = emptyList(),
     val source: SourceRef? = null,
     val filter: String = "", val userId: Long? = null, val problem: Boolean = false,
-    val billing: BillingTarget? = null, val record: ClientRecord? = null
+    val billing: BillingTarget? = null, val record: ClientRecord? = null, val hasChildren: Boolean = false
 )
 
 internal data class ReadResult(

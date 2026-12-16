@@ -12,7 +12,7 @@ class SearchTest {
         for (section in ReadSection.entries.filter { it.paged }) {
             for (field in section.filters.keys.filterNot { section.numeric(it) }) {
                 val query = ReadQuery(section, field, "a_b%")
-                assertEquals("""%a\_b\%%""", filter(query).getJSONObject(field).getString("-like"))
+                assertEquals("""%a\_b\%%""", (filter(query).optJSONObject("settings") ?: filter(query)).getJSONObject(field).getString("-like"))
             }
         }
         assertFalse(ReadSection.PROMO.numeric("id"))
