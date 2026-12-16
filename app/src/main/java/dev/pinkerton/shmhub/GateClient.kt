@@ -47,7 +47,7 @@ internal fun backgroundUrl(origin: HttpUrl, configured: String): HttpUrl? {
     }
 }
 
-internal class GateResult(val cookie: String, val pending: Boolean)
+internal class GateResult(val cookie: String, val pending: Boolean, val expires: Long)
 
 internal class GateClient(private val admin: HttpUrl, private val origin: HttpUrl) {
     companion object {
@@ -71,7 +71,7 @@ internal class GateClient(private val admin: HttpUrl, private val origin: HttpUr
             .callTimeout(20, TimeUnit.SECONDS).build()
     }
 
-    private fun request(path: String, data: JSONObject? = null, pending: String? = null): Pair<JSONObject, String?> {
+    private fun request(path: String, data: JSONObject? = null, pending: String? = null): Pair<JSONObject, Cookie?> {
         val url = requireNotNull(origin.resolve(path))
         val builder = Request.Builder().url(url)
             .header("Accept", "application/json").header("Cache-Control", "no-store")
@@ -95,7 +95,7 @@ internal class GateClient(private val admin: HttpUrl, private val origin: HttpUr
                     it.matches(admin) && it.matches(origin) && it.expiresAt > System.currentTimeMillis() &&
                     it.value.isNotBlank()
             }
-            return parsed to session?.let { "${it.name}=${it.value}" }
+            return parsed to session
         }
     }
 
@@ -144,6 +144,6 @@ internal class GateClient(private val admin: HttpUrl, private val origin: HttpUr
         }
         if (reply.optInt("status") != 200 || cookie == null)
             throw ConnectionIssue.Failure("Tinyauth не выдал сессию для этой панели.")
-        return GateResult(cookie, reply.optBoolean("totpPending"))
+        return GateResult("${cookie.name}=${cookie.value}", reply.optBoolean("totpPending"), cookie.expiresAt)
     }
 }

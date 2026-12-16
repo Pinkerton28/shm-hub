@@ -2,7 +2,8 @@ package dev.pinkerton.shmhub
 
 import okhttp3.HttpUrl
 import androidx.compose.runtime.*
-import androidx.lifecycle.ViewModel
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import javax.net.ssl.SSLException
@@ -12,7 +13,9 @@ internal enum class ReadPage(val title: String) {
     HOME("Главная"), USERS("Пользователи"), PAYMENTS("Платежи")
 }
 
-internal class ShmConnection : ViewModel() {
+internal class ShmConnection(application: Application) : AndroidViewModel(application) {
+    private val store = SessionStore(application)
+    private var gateExpires = 0L
     var background by mutableStateOf<android.graphics.Bitmap?>(null)
         private set
     var address by mutableStateOf("")
@@ -50,6 +53,65 @@ internal class ShmConnection : ViewModel() {
     private var session: String? = null
     private var job: Job? = null
 
+    init {
+        stage = Stage.CHECK
+        perform {
+            val saved = try {
+                withContext(Dispatchers.IO) { store.read() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                disconnect()
+                error = "Не удалось восстановить вход. Войдите заново."
+                return@perform
+            }
+            if (saved == null) {
+                stage = Stage.ADDRESS
+                return@perform
+            }
+            server = saved.admin
+            address = saved.admin.origin()
+            external = saved.provider
+            gate = saved.activeCookie(System.currentTimeMillis())
+            gateExpires = saved.expires
+            session = saved.session
+            resumeLogin(saved.admin)
+        }
+    }
+
+    private suspend fun persist() {
+        val admin = server ?: return
+        val saved = SavedSession(admin, external, gate, gateExpires, session)
+        val revision = store.revision()
+        try {
+            withContext(Dispatchers.IO) { store.save(saved, revision) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            runCatching { store.clear() }
+            error = "Не удалось сохранить вход на устройстве."
+        }
+    }
+
+    private suspend fun resumeLogin(admin: HttpUrl) {
+        val cookie = gate
+        try {
+            withContext(Dispatchers.IO) {
+                if (cookie.isEmpty()) GateClient.probePanel(admin)
+                ShmApi(admin, cookie).checkGate()
+            }
+        } catch (e: ConnectionIssue.Gate) {
+            if (external != null && external != e.origin) throw e
+            val provider = GateClient(admin, e.origin)
+            val image = withContext(Dispatchers.IO) { provider.verify() }
+            if (image != null) {
+                background = withContext(Dispatchers.IO) { runCatching { provider.background(image) }.getOrNull() }
+            }
+            throw e
+        }
+        if (session == null) stage = Stage.LOGIN else refreshData()
+    }
+
     private fun clearData() {
         requestedSection = null
         overview = null
@@ -68,7 +130,8 @@ internal class ShmConnection : ViewModel() {
         job?.cancel()
         job = null
         busy = false
-        error = ""
+        gateExpires = 0L
+        error = if (runCatching { store.clear() }.isSuccess) "" else "Не удалось удалить сохраненный вход."
         clearData()
         session = null
         gate = ""
@@ -93,6 +156,7 @@ internal class ShmConnection : ViewModel() {
                 clearData()
                 val previous = external
                 gate = ""
+                gateExpires = 0L
                 pendingGate = null
                 otp = false
                 if (previous != e.origin && (previous != null || stage != Stage.CHECK)) {
@@ -101,7 +165,10 @@ internal class ShmConnection : ViewModel() {
                 } else {
                     external = e.origin
                     stage = Stage.GATE
-                    if (previous != null) error = "Требуется повторный вход в Tinyauth."
+                    if (previous != null) {
+                        error = "Требуется повторный вход в Tinyauth."
+                        persist()
+                    }
                 }
             } catch (e: ConnectionIssue.SignIn) {
                 clearData()
@@ -109,6 +176,7 @@ internal class ShmConnection : ViewModel() {
                 otp = false
                 stage = Stage.LOGIN
                 error = "Сессия SHM закончилась. Войдите снова."
+                persist()
             } catch (e: ConnectionIssue.Failure) {
                 error = e.reason
             } catch (_: SSLException) {
@@ -136,25 +204,11 @@ internal class ShmConnection : ViewModel() {
             error = e.message.orEmpty()
             return
         }
+        if (server != null && server != admin) disconnect()
         server = admin
         address = admin.origin()
         stage = Stage.CHECK
-        perform {
-            try {
-                withContext(Dispatchers.IO) {
-                    GateClient.probePanel(admin)
-                    ShmApi(admin, "").checkGate()
-                }
-                stage = Stage.LOGIN
-            } catch (e: ConnectionIssue.Gate) {
-                val provider = GateClient(admin, e.origin)
-                val image = withContext(Dispatchers.IO) { provider.verify() }
-                if (image != null) {
-                    background = withContext(Dispatchers.IO) { runCatching { provider.background(image) }.getOrNull() }
-                }
-                throw e
-            }
-        }
+        perform { resumeLogin(admin) }
     }
 
     fun gateLogin(login: String, password: String, code: String) {
@@ -175,9 +229,11 @@ internal class ShmConnection : ViewModel() {
                 pendingGate = null
                 otp = false
                 gate = result.cookie
+                gateExpires = result.expires
                 withContext(Dispatchers.IO) { ShmApi(admin, gate).checkGate() }
+                persist()
                 if (session == null) stage = Stage.LOGIN else {
-                    stage = Stage.READY
+                    stage = Stage.CHECK
                     refreshData()
                 }
             }
@@ -193,7 +249,8 @@ internal class ShmConnection : ViewModel() {
                 is LoginResult.Session -> {
                     session = result.id
                     otp = false
-                    stage = Stage.READY
+                    persist()
+                    stage = Stage.CHECK
                     refreshData()
                 }
             }
@@ -208,6 +265,7 @@ internal class ShmConnection : ViewModel() {
         val api = ShmApi(requireNotNull(server), gate, session)
         clearData()
         val first = withContext(Dispatchers.IO) { api.users() }
+        stage = Stage.READY
         users = first
         payments = withContext(Dispatchers.IO) { api.payments() }
         recent = payments?.rows.orEmpty().take(3)
