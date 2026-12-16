@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -241,6 +242,7 @@ internal fun SourceViewer(title: String, ref: SourceRef, connection: ShmConnecti
     var lines by remember { mutableStateOf<List<String>?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) {
+        snapshotFlow { connection.busy }.first { !it }
         connection.loadSource(ref) { lines = if (it.isEmpty()) emptyList() else it.lines() }
     }
     ReadOnlyCode(title, "Исходный код", lines, defaultSyntax, close, connection.error.takeUnless { connection.busy }) { attempt++ }

@@ -133,7 +133,7 @@ internal data class ReadRow(
     val links: List<Pair<String, ReadQuery>> = emptyList(),
     val source: SourceRef? = null,
     val filter: String = "", val userId: Long? = null, val problem: Boolean = false,
-    val billing: BillingTarget? = null
+    val billing: BillingTarget? = null, val record: ClientRecord? = null
 )
 
 internal data class ReadResult(

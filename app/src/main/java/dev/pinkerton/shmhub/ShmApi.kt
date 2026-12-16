@@ -110,14 +110,34 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         query: Map<String, String> = emptyMap(),
         body: JSONObject? = null
     ): JSONObject {
+        val raw = transfer(endpoint, query, body).toString(Charsets.UTF_8)
+        val objectValue = if (raw.trimStart().startsWith("[")) {
+            JSONObject().put("data", JSONArray(raw))
+        } else JSONObject(raw)
+        if (objectValue.optInt("status", 200) >= 400 || objectValue.opt("error") is String &&
+            objectValue.optString("error").isNotBlank()) fail("Запрос отклонен сервером SHM")
+        return objectValue
+    }
+
+    fun storage(record: ClientRecord.Storage): StorageContent =
+        StorageContent(transfer(Endpoint.STORAGE, emptyMap(), null, record), record.json)
+
+    fun uses(code: String): PromoHistory = promoHistory(code) { request(Endpoint.PROMO, it) }
+
+    private fun transfer(
+        endpoint: Endpoint, query: Map<String, String>, body: JSONObject?,
+        storage: ClientRecord.Storage? = null
+    ): ByteArray {
         check(endpoint == Endpoint.PASSKEY || (endpoint == Endpoint.LOGIN) == (body != null))
-        val conn = URL(endpointUrl(server, endpoint, query)).openConnection() as HttpsURLConnection
+        check(storage == null || endpoint == Endpoint.STORAGE && body == null && query.isEmpty())
+        val address = if (storage == null) endpointUrl(server, endpoint, query) else storageUrl(server, storage)
+        val conn = URL(address).openConnection() as HttpsURLConnection
         try {
             conn.instanceFollowRedirects = false
             conn.useCaches = false
             conn.connectTimeout = 12_000
             conn.readTimeout = 20_000
-            conn.setRequestProperty("Accept", "application/json")
+            conn.setRequestProperty("Accept", if (storage == null) "application/json" else "application/octet-stream")
             conn.setRequestProperty("User-Agent", "SHM-Hub/0.1 Android")
             conn.setRequestProperty("Cache-Control", "no-store")
             if (gateCookie.isNotBlank()) conn.setRequestProperty("Cookie", gateCookie)
@@ -152,23 +172,20 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                 !in 200..299 -> fail("Сервер вернул HTTP $status")
             }
             if (conn.contentType.orEmpty().contains("text/html", true)) fail("Вместо ответа SHM получена веб-страница.")
-            val raw = conn.inputStream.use { input ->
+            if (storage != null && !conn.contentType.orEmpty().startsWith("application/octet-stream", true))
+                fail("SHM не вернул файл хранилища")
+            val limit = if (storage == null) 4_194_304 else 16_777_216
+            return conn.inputStream.use { input ->
                 val out = ByteArrayOutputStream()
                 val block = ByteArray(8192)
                 while (true) {
                     val n = input.read(block)
                     if (n < 0) break
-                    if (out.size() + n > 4_194_304) fail("Ответ SHM слишком большой")
+                    if (out.size() + n > limit) fail("Ответ SHM слишком большой")
                     out.write(block, 0, n)
                 }
-                out.toString("UTF-8")
+                out.toByteArray()
             }
-            val objectValue = if (raw.trimStart().startsWith("[")) {
-                JSONObject().put("data", JSONArray(raw))
-            } else JSONObject(raw)
-            if (objectValue.optInt("status", 200) >= 400 || objectValue.opt("error") is String &&
-                objectValue.optString("error").isNotBlank()) fail("Запрос отклонен сервером SHM")
-            return objectValue
         } finally { conn.disconnect() }
     }
 

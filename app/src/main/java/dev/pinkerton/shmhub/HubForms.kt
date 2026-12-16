@@ -34,13 +34,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.SecureFlagPolicy
 
 private val fieldShape = RoundedCornerShape(13.dp)
 
 @Composable
-internal fun HubWindow(close: () -> Unit, content: @Composable () -> Unit) {
+internal fun HubWindow(close: () -> Unit, secure: Boolean = false, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = close, properties = DialogProperties(
-        usePlatformDefaultWidth = false, decorFitsSystemWindows = false
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+        securePolicy = if (secure) SecureFlagPolicy.SecureOn else SecureFlagPolicy.Inherit
     )) { content() }
 }
 
@@ -169,10 +171,10 @@ internal fun Field(title: String, value: String, number: Boolean = true, change:
 
 @Composable
 internal fun HubOverlay(
-    title: String, close: () -> Unit, bottom: Boolean, footer: @Composable () -> Unit = {},
+    title: String, close: () -> Unit, bottom: Boolean, secure: Boolean = false, footer: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit
 ) {
-    HubWindow(close) {
+    HubWindow(close, secure) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             if (bottom) Box(Modifier.matchParentSize().clickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,

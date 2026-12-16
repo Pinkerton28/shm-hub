@@ -86,6 +86,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
     var filter = ""
     var source: SourceRef? = null
     var billing: BillingTarget? = null
+    var record: ClientRecord? = null
     var error = false
     val id = v("id")
     add("ID", id)
@@ -158,24 +159,25 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
             link(ReadSection.CATALOG, "service_id", v("service_id"), "Услуга")
         }
         ReadSection.BONUSES -> {
+            val bonus = row.bonusRecord()
+            record = bonus
             title = who
-            value = v("bonus")
-            note = joinInfo("ID $id", v("date"))
-            add("Дата", v("date"))
-            add("От пользователя", row.child("comment").field("from_user_id"))
+            value = bonus.amount
+            note = joinInfo("ID $id", bonus.date)
+            error = bonus.amount.toBigDecimalOrNull()?.signum() == -1
         }
         ReadSection.STORAGE -> {
-            note = joinInfo(who, v("created"))
-            show("created" to "Создано", "user_service_id" to "US ID")
-            link(ReadSection.SERVICES, "user_service_id", v("user_service_id"))
+            val file = row.storageRecord()
+            record = file
+            note = joinInfo(who, file.created)
+            value = if (file.json) "JSON" else "Текст"
         }
         ReadSection.PROMO -> {
+            val promo = row.promoRecord()
+            record = promo
             title = "Промокод #$id"
-            note = joinInfo(v("template_id"), v("expire"))
-            value = v("used").yesNo().let { if (it == "Да") "Использован" else "" }
-            show("created" to "Создан", "expire" to "Истекает", "used" to "Использован",
-                "used_by" to "Кем использован", "template_id" to "Шаблон")
-            link(ReadSection.TEMPLATES, "id", v("template_id"))
+            note = joinInfo(promo.template, if (promo.redeemed) promo.used else promo.expire)
+            value = promo.state
         }
         ReadSection.CATALOG -> {
             val service = v("service_id")
@@ -303,7 +305,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
         if (section != ReadSection.ACCOUNTS) link(ReadSection.ACCOUNTS, "user_id", owner.toString(), "Аккаунты")
         if (section != ReadSection.SERVICES) link(ReadSection.SERVICES, "user_id", owner.toString())
     }
-    return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error, billing)
+    return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error, billing, record)
 }
 
 private fun linkProviders(links: MutableList<Pair<String, ReadQuery>>) {

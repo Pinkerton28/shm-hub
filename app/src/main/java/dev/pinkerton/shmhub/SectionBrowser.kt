@@ -242,7 +242,11 @@ internal fun SectionBrowser(
                                 }
                             } else Item(row.title, row.note, row.value.take(18), error = row.problem) {
                                 focus.clearFocus()
-                                if (row.billing != null) open(row.billing.route) else selected = row
+                                when {
+                                    row.billing != null -> open(row.billing.route)
+                                    row.record != null -> current.record = row.record
+                                    else -> selected = row
+                                }
                             }
                             HorizontalDivider(color = colors.surfaceVariant)
                         }
@@ -250,6 +254,9 @@ internal fun SectionBrowser(
                 }
             }
         }
+    }
+    current.record?.let { record ->
+        ClientRecordScreen(connection, record, open) { current.record = null }
     }
     selected?.let { row ->
         var viewing by remember(row) { mutableStateOf(false) }
@@ -297,6 +304,7 @@ internal fun ReadRow.matchesSearch(section: ReadSection, text: String): Boolean 
 }
 
 internal class SectionLocation(val query: ReadQuery) {
+    var record by mutableStateOf<ClientRecord?>(null)
     val expanded = mutableStateMapOf<Long, Boolean>()
     var position by mutableStateOf(LazyListState())
         private set

@@ -20,7 +20,7 @@ private val secretField = Regex(
     RegexOption.IGNORE_CASE
 )
 
-private fun protect(value: Any?, depth: Int = 0): Any {
+internal fun protect(value: Any?, depth: Int = 0): Any {
     if (depth > 40) return "Скрыто"
     return when (value) {
         is JSONObject -> JSONObject().apply {
@@ -38,7 +38,7 @@ private fun protect(value: Any?, depth: Int = 0): Any {
     }
 }
 
-private fun JSONObject.parsedSettings(): JSONObject? = when (val value = opt("settings")) {
+internal fun JSONObject.parsedSettings(): JSONObject? = when (val value = opt("settings")) {
     is JSONObject -> value
     is String -> runCatching { JSONObject(value) }.getOrNull()
     else -> if (isNull("settings")) JSONObject() else null
