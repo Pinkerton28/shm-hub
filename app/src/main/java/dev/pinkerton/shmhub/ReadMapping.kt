@@ -46,7 +46,7 @@ internal fun readResponse(query: ReadQuery, reply: JSONObject): ReadResult {
     val obj = reply.optJSONObject("data") ?: array?.optJSONObject(0) ?: reply
     if (section == ReadSection.ANALYTICS) return analyticsRows(obj)
     if (section == ReadSection.TOPOLOGY) return topologyRows(obj)
-    if (!section.paged) return cloudRows(section, obj, array)
+    if (!section.paged) return cloudRows(query, obj, array)
     val raw = array ?: throw ConnectionIssue.Failure("SHM не вернул список")
     val rows = raw.objects().map { sectionRow(section, it) }
     return ReadResult(rows, reply.optInt("items", query.offset + rows.size))
@@ -69,7 +69,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
     var note = ""
     var value = ""
     var filter = ""
-    var source: String? = null
+    var source: SourceRef? = null
     var error = false
     val id = v("id")
     add("ID", id)
@@ -254,9 +254,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
             if (ref.matches(Regex("[a-fA-F0-9-]{36}"))) {
                 links += "Версии" to ReadQuery(ReadSection.VERSIONS, value = ref)
             }
-            val code = row.optString("data", "")
-            if (code.isNotBlank() && code.length <= 100_000 && !sensitive.containsMatchIn(code)) source = code
-            if (code.isNotBlank() && source == null) add("Исходный код", "Скрыт в режиме чтения")
+            if (id.isNotBlank()) source = SourceRef.Local(id)
         }
         ReadSection.CONFIG -> {
             title = v("key")
@@ -288,10 +286,6 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
     }
     return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error)
 }
-
-private val sensitive = Regex(
-    """(?i)password|passwd|secret|authorization|bearer|token|private[ _-]?key|api[ _-]?key|://[^\s/]+@|[a-z0-9_+-]{36,}"""
-)
 
 private fun linkProviders(links: MutableList<Pair<String, ReadQuery>>) {
     links += "Платежные системы" to ReadQuery(ReadSection.PROVIDERS)

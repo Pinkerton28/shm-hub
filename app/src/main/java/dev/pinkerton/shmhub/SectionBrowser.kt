@@ -230,16 +230,17 @@ internal fun SectionBrowser(
         }
     }
     selected?.let { row ->
-        var code by remember { mutableStateOf(false) }
-        HubOverlay(row.title, { selected = null }, row.source == null && row.fields.size < 10) {
+        var viewing by remember(row) { mutableStateOf(false) }
+        HubOverlay(row.title, { selected = null }, row.fields.size < 10) {
+            if (row.source != null) {
+                HubAction({ viewing = true }, Modifier.fillMaxWidth(), enabled = !connection.busy) {
+                    Text("Посмотреть код")
+                }
+            }
             if (row.note.isNotBlank()) Caption(row.note)
             if (row.value.isNotBlank()) Text(row.value, style = MaterialTheme.typography.titleLarge)
             if (row.fields.isNotEmpty()) Group {
                 row.fields.forEach { (label, text) -> Item(label, text) }
-            }
-            if (row.source != null) {
-                TextButton(onClick = { code = !code }) { Text(if (code) "Скрыть код" else "Посмотреть код") }
-                if (code) SourceBlock(Document(row.source))
             }
             Group {
                 row.links.forEach { (label, target) ->
@@ -260,6 +261,9 @@ internal fun SectionBrowser(
                     }
                 }
             }
+        }
+        if (viewing && row.source != null) {
+            SourceViewer(row.title, row.source, connection) { viewing = false }
         }
     }
 }

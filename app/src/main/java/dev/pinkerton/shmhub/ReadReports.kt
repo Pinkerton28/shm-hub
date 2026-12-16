@@ -106,8 +106,9 @@ internal fun topologyRows(obj: JSONObject): ReadResult {
     return ReadResult(rows, hint = "Узлов: ${rows.size} · Связей: ${edges.size}")
 }
 
-internal fun cloudRows(section: ReadSection, obj: JSONObject, array: JSONArray?): ReadResult {
+internal fun cloudRows(query: ReadQuery, obj: JSONObject, array: JSONArray?): ReadResult {
     val rows = mutableListOf<ReadRow>()
+    val section = query.section
     when (section) {
         ReadSection.CLOUD -> {
             val fields = obj.valuesFor("login" to "Логин", "balance" to "Баланс", "sub" to "Подписка")
@@ -146,17 +147,21 @@ internal fun cloudRows(section: ReadSection, obj: JSONObject, array: JSONArray?)
                 val id = it.field("template_id")
                 val owner = it.field("owner_id").toLongOrNull()
                 val meta = it.child("meta")
-                val links = if (id.matches(Regex("[a-fA-F0-9-]{36}")) && section != ReadSection.MARKET ||
-                    id.matches(Regex("[a-fA-F0-9-]{36}")) && it.optInt("price") == 0)
-                    listOf("Версии" to ReadQuery(ReadSection.VERSIONS, value = id, owner = owner)) else emptyList()
+                val accessible = section != ReadSection.MARKET || it.optDouble("price", 0.0) == 0.0
+                val history = if (accessible && id.matches(Regex("[a-fA-F0-9-]{36}"))) {
+                    ReadQuery(ReadSection.VERSIONS, value = id, owner = owner)
+                } else null
                 rows += ReadRow(it.field("path"), joinInfo(it.field("owner_login"), meta.field("description")),
                     meta.field("version"), it.valuesFor("downloads" to "Скачиваний", "rating" to "Рейтинг",
-                        "price" to "Стоимость", "owner_login" to "Автор"), links)
+                        "price" to "Стоимость", "owner_login" to "Автор"),
+                    links = listOfNotNull(history?.let { target -> "Версии" to target }),
+                    source = history?.let { target -> SourceRef.Cloud(target) })
             }
         }
         ReadSection.VERSIONS -> obj.objects("versions").forEach {
             rows += ReadRow("v" + it.field("version"), it.field("description"), fields =
-                it.valuesFor("date" to "Дата", "author_login" to "Автор", "modified" to "Изменено"))
+                it.valuesFor("date" to "Дата", "author_login" to "Автор", "modified" to "Изменено"),
+                source = SourceRef.Cloud(query, it.revision()))
         }
         else -> error("Неизвестный раздел SHM Cloud")
     }

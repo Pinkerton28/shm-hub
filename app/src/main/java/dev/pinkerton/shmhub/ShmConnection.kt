@@ -248,6 +248,15 @@ internal class ShmConnection : ViewModel() {
 
     fun acceptRequest() { requestedSection = null }
 
+    fun loadSource(ref: SourceRef, loaded: (String) -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.source(ref) }
+            loaded(result)
+        }
+    }
+
     fun loadSection(query: ReadQuery, loaded: (ReadResult) -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)

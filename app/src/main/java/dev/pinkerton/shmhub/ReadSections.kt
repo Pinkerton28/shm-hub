@@ -113,7 +113,7 @@ internal data class ReadRow(
     val title: String, val note: String = "", val value: String = "",
     val fields: List<Pair<String, String>> = emptyList(),
     val links: List<Pair<String, ReadQuery>> = emptyList(),
-    val source: String? = null,
+    val source: SourceRef? = null,
     val filter: String = "", val userId: Long? = null, val problem: Boolean = false
 )
 

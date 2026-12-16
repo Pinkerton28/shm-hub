@@ -48,7 +48,8 @@ internal enum class Endpoint(val path: String) {
     SHARED("admin/cloud/template/share/list"),
     MARKET("admin/cloud/template/public/list"),
     OWN("admin/cloud/template/own-list"),
-    VERSIONS("admin/cloud/template/info")
+    VERSIONS("admin/cloud/template/info"),
+    VERSION_SOURCE("admin/cloud/template/import")
 }
 
 internal sealed class ConnectionIssue : Exception() {
@@ -164,6 +165,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             return objectValue
         } finally { conn.disconnect() }
     }
+
+    fun source(ref: SourceRef) = fetchSource(ref) { endpoint, params -> request(endpoint, params) }
 
     fun browse(query: ReadQuery): ReadResult {
         val response = request(query.section.endpoint, query.parameters())

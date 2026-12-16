@@ -235,3 +235,67 @@ private fun SnippetPicker(close: () -> Unit, select: (String) -> Unit) {
         if (shown.size > limit) TextButton(onClick = { limit += 30 }) { Text("Показать еще") }
     }
 }
+
+@Composable
+internal fun SourceViewer(title: String, ref: SourceRef, connection: ShmConnection, close: () -> Unit) {
+    var lines by remember { mutableStateOf<List<String>?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(attempt) {
+        connection.loadSource(ref) { lines = if (it.isEmpty()) emptyList() else it.lines() }
+    }
+    androidx.compose.ui.window.Dialog(
+        onDismissRequest = close,
+        properties = androidx.compose.ui.window.DialogProperties(
+            usePlatformDefaultWidth = false, decorFitsSystemWindows = false,
+            securePolicy = androidx.compose.ui.window.SecureFlagPolicy.SecureOn
+        )
+    ) {
+        Column(Modifier.fillMaxSize().background(codeBackground).safeDrawingPadding()) {
+            Row(Modifier.fillMaxWidth().padding(end = 16.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = close) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад", tint = codeText)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(title, color = codeText, fontWeight = FontWeight.SemiBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("Исходный код", color = codeMuted, fontSize = 13.sp)
+                }
+                Text("Только чтение", color = codeAccent, fontSize = 12.sp)
+            }
+            HorizontalDivider(color = codeMuted.copy(alpha = .2f))
+            val content = lines
+            when {
+                content == null && !connection.busy && connection.error.isNotBlank() -> {
+                    Text(connection.error, Modifier.padding(16.dp), color = codeText)
+                    TextButton(onClick = { attempt++ }) { Text("Повторить", color = codeAccent) }
+                }
+                content == null -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = codeAccent)
+                content.isEmpty() -> Text("Код пуст", Modifier.padding(16.dp), color = codeMuted)
+                else -> SourceLines(content)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceLines(lines: List<String>) {
+    val digits = lines.size.toString().length.coerceAtLeast(2)
+    val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp)
+    androidx.compose.foundation.lazy.LazyColumn(
+        Modifier.fillMaxSize().background(Color(0xFF061426)),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp)
+    ) {
+        items(lines.size) { index ->
+            val line = lines[index]
+            Row(Modifier.fillMaxWidth()) {
+                Text((index + 1).toString().padStart(digits), color = codeMuted, style = style)
+                Spacer(Modifier.width(14.dp))
+                val styled = remember(line) {
+                    if (line.length > 4096) AnnotatedString(line) else highlight(line, defaultSyntax)
+                }
+                Text(styled, color = codeText, style = style, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
