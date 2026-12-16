@@ -55,8 +55,10 @@ class ShmApiTest {
         assertFalse(url.contains("&"))
         assertFalse(url.contains("#"))
         assertTrue(url.contains("%2B"))
-        assertEquals(setOf("system/admin/auth", "user/auth", "admin/user", "admin/user/search",
-            "admin/user/pay", "admin/user/service/statuses"), Endpoint.entries.map { it.path }.toSet())
+        val publicAndBase = setOf("system/admin/auth", "user/auth", "admin/user", "admin/user/search",
+            "admin/user/pay", "admin/user/service/statuses")
+        assertEquals(publicAndBase + ReadSection.entries.map { it.endpoint.path },
+            Endpoint.entries.map { it.path }.toSet())
     }
 
     @Test fun paymentIdsAreNeverInterchanged() {
@@ -90,7 +92,10 @@ class ShmApiTest {
         assertEquals(ReadPage.PAYMENTS, readPage(payPage))
         assertEquals(setOf(homePage, usersPage, profilesPage, payPage),
             destinations.filter { readPage(it) != null }.toSet())
-        assertEquals(setOf(homePage, usersPage, profilesPage, payPage, menuPage, panelPage), connectedRoutes)
+        assertTrue(connectedRoutes.containsAll(destinations))
+        assertTrue(destinations.all { readPage(it) != null || remoteSection(it) != null })
+        assertTrue(listOf(menuPage, panelPage).all { it in connectedRoutes })
+        assertEquals(ReadSection.JOBS, remoteSection(tasksPage))
         listOf(tasksPage, servicesPage, libraryPage, cloudPage, "payment:9309", "user:40096").forEach {
             assertNull(readPage(it))
         }

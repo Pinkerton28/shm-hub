@@ -1,0 +1,265 @@
+package dev.pinkerton.shmhub
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.first
+
+@Composable
+internal fun UserSectionLinks(open: Open) {
+    val items = sections.first { it.title == usersPage }.children
+    Row(Modifier.horizontalScroll(rememberScrollState())) {
+        items.forEach { child ->
+            HubTab(child == "Профили", { if (child != "Профили") open("$usersPage/$child") }, { Text(child) })
+        }
+    }
+}
+
+private val cloudLibrary = listOf(ReadSection.TEMPLATES, ReadSection.OWN, ReadSection.SHARED, ReadSection.MARKET)
+private val cloudViews = listOf(ReadSection.CLOUD, ReadSection.SUBSCRIPTION, ReadSection.PROVIDERS, ReadSection.CURRENCIES)
+private val periods = listOf(-1 to "Текущий месяц", 1 to "1 месяц", 3 to "3 месяца", 6 to "6 месяцев", 12 to "12 месяцев")
+
+@Composable
+private fun SectionTabs(root: ReadSection, section: ReadSection, open: Open, replace: (ReadQuery) -> Unit) {
+    val group = sections.find { root.route.startsWith(it.title + "/") }
+    val localTabs = when (root) {
+        in cloudLibrary -> cloudLibrary
+        in cloudViews -> cloudViews
+        else -> emptyList()
+    }
+    val scroll = rememberScrollState()
+    Row(Modifier.horizontalScroll(scroll)) {
+        if (localTabs.isNotEmpty()) {
+            localTabs.forEach { item ->
+                HubTab(item == section, { replace(ReadQuery(item)) }, {
+                    Text(if (item == ReadSection.TEMPLATES) "Локальные" else item.title)
+                })
+            }
+        } else if (group != null) {
+            group.children.forEach { name ->
+                val path = "${group.title}/$name"
+                HubTab(section.route == path, { if (path != section.route) open(path) }, { Text(name) })
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SectionBrowser(
+    connection: ShmConnection, root: ReadSection, open: Open,
+    searchRequested: Boolean, onFocused: () -> Unit
+) {
+    val requested = connection.requestedSection?.takeIf { it.section == root }
+    var query by remember(root) { mutableStateOf(requested ?: ReadQuery(root)) }
+    val stack = remember(root) { mutableStateListOf<ReadQuery>() }
+    val section = query.section
+    var reload by remember { mutableIntStateOf(0) }
+    var result by remember(query, reload) { mutableStateOf<ReadResult?>(null) }
+    var selected by remember(query, reload) { mutableStateOf<ReadRow?>(null) }
+    var term by remember(query) { mutableStateOf(if (section.paged) query.value else "") }
+    var field by remember(query) { mutableStateOf(query.field) }
+    var category by remember(query) { mutableStateOf("") }
+    var choosing by remember { mutableStateOf(false) }
+    var loading by remember(query, reload) { mutableStateOf(true) }
+    val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun load(target: ReadQuery, nested: Boolean = false) {
+        focus.clearFocus()
+        if (nested && query != target) stack += query
+        if (!nested && query.section != target.section) stack.clear()
+        if (target == query) reload++ else query = target
+        selected = null
+    }
+    fun previous() {
+        focus.clearFocus()
+        query = stack.removeAt(stack.lastIndex)
+    }
+    BackHandler(stack.isNotEmpty() && selected == null, ::previous)
+    LaunchedEffect(requested) {
+        if (requested != null) {
+            query = requested
+            connection.acceptRequest()
+        }
+    }
+    LaunchedEffect(query, reload) {
+        snapshotFlow { connection.busy }.first { !it }
+        val destination = query
+        val attempt = reload
+        connection.loadSection(destination) { data ->
+            if (destination == query && attempt == reload) result = data
+        }
+        snapshotFlow { connection.busy }.first { !it }
+        loading = false
+    }
+    LaunchedEffect(searchRequested) {
+        if (searchRequested) {
+            requester.requestFocus()
+            keyboard?.show()
+            onFocused()
+        }
+    }
+
+    val data = result
+    val categories = data?.rows.orEmpty().map { it.filter }.filter(String::isNotBlank).distinct()
+    val shown = data?.rows.orEmpty().filter {
+        (category.isBlank() || category == it.filter) && (section.paged ||
+            listOf(it.title, it.note, it.value).any { value -> value.contains(term.trim(), true) })
+    }
+    val numeric = section.paged && section.numeric(field)
+    fun search() {
+        if (section.paged) load(query.copy(field = field, value = term.trim(), offset = 0)) else focus.clearFocus()
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        if (stack.isNotEmpty()) {
+            TextButton(onClick = ::previous) {
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null)
+                Text(stack.last().section.title)
+            }
+            Text(section.title, style = MaterialTheme.typography.titleLarge)
+        } else SectionTabs(root, section, open) { load(it) }
+
+        if (section == ReadSection.ANALYTICS) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                periods.forEach { (months, label) ->
+                    HubTab(query.months == months, { load(query.copy(months = months)) }, { Text(label) })
+                }
+            }
+        }
+        if (section == ReadSection.CATALOG) {
+            Row {
+                HubTab(!query.archived, { load(ReadQuery(section)) }, { Text("Услуги") })
+                HubTab(query.archived, { load(ReadQuery(section, archived = true)) }, { Text("Удалена") })
+            }
+        }
+        if (section.filters.size > 1) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                section.filters.forEach { (key, title) ->
+                    HubTab(field == key, {
+                        if (section.numeric(key) && term.any { !it.isDigit() }) term = ""
+                        field = key
+                        search()
+                    }, { Text(title) })
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                HubField(term, { input ->
+                    val value = if (numeric) input.trim().removePrefix("#") else input
+                    if (value.length <= 128 && (!numeric || value.isEmpty() || value.toLongOrNull() != null &&
+                            value.all { it in '0'..'9' })) term = value
+                }, modifier = Modifier.focusRequester(requester),
+                    placeholder = { Text(section.filters[field] ?: "Фильтр...") },
+                    leadingIcon = { IconButton(onClick = ::search) { Icon(Icons.Default.Search, "Искать") } },
+                    trailingIcon = if (term.isEmpty()) null else {
+                        { IconButton(onClick = { term = ""; search() }) { Icon(Icons.Default.Close, "Очистить") } }
+                    }, keyboardOptions = KeyboardOptions(
+                        keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
+                        imeAction = ImeAction.Search, autoCorrectEnabled = false
+                    ), keyboardActions = KeyboardActions(onSearch = { search() }))
+            }
+            IconButton(onClick = { load(query) }, enabled = !loading) { Icon(Icons.Default.Refresh, "Обновить") }
+        }
+        if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (!loading && data == null) {
+            Caption(connection.error.ifBlank { "Не удалось получить данные" })
+            TextButton(onClick = { reload++ }) { Text("Повторить") }
+        }
+        if (section == ReadSection.CLOUD) {
+            TextButton(onClick = { open(libraryPage) }) { Text("Библиотека шаблонов") }
+        }
+        if (data != null) {
+            if (data.hint.isNotBlank()) Caption(data.hint)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val count = data.rows.size
+                val range = if (section.paged && count > 0) "${query.offset + 1}–${query.offset + count} из ${data.total}"
+                    else "Показано: ${shown.size}"
+                Caption(range)
+                Spacer(Modifier.weight(1f))
+                if (categories.size > 1) {
+                    TextButton(onClick = { choosing = true }) { Text(category.ifBlank { "Все" }, maxLines = 1) }
+                }
+                if (section.paged) {
+                    IconButton(onClick = { load(query.copy(offset = query.offset - pageSize)) },
+                        enabled = query.offset > 0) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Предыдущая страница") }
+                    IconButton(onClick = { load(query.copy(offset = query.offset + pageSize)) },
+                        enabled = count > 0 && query.offset + count < data.total) {
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Следующая страница")
+                    }
+                } else if (section == ReadSection.MARKET && data.cursor.isNotEmpty()) {
+                    TextButton(onClick = { load(query.copy(cursor = data.cursor), true) }) { Text("Далее") }
+                }
+            }
+            if (choosing) ChoiceSheet("Фильтр", category, listOf("") + categories,
+                { it.ifBlank { "Все" } }, { choosing = false }) { category = it }
+            key(query, category, if (section.paged) "" else term) {
+                Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
+                    LazyColumn {
+                        if (shown.isEmpty()) item { Item("Нет данных") }
+                        itemsIndexed(shown) { _, row ->
+                            Item(row.title, row.note, row.value.take(18), error = row.problem) {
+                                focus.clearFocus()
+                                selected = row
+                            }
+                            HorizontalDivider(color = colors.surfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    selected?.let { row ->
+        var code by remember { mutableStateOf(false) }
+        HubOverlay(row.title, { selected = null }, row.source == null && row.fields.size < 10) {
+            if (row.note.isNotBlank()) Caption(row.note)
+            if (row.value.isNotBlank()) Text(row.value, style = MaterialTheme.typography.titleLarge)
+            if (row.fields.isNotEmpty()) Group {
+                row.fields.forEach { (label, text) -> Item(label, text) }
+            }
+            if (row.source != null) {
+                TextButton(onClick = { code = !code }) { Text(if (code) "Скрыть код" else "Посмотреть код") }
+                if (code) SourceBlock(Document(row.source))
+            }
+            Group {
+                row.links.forEach { (label, target) ->
+                    Item(label, icon = if (target.section.route in destinations) pageIcon(target.section.route) else null) {
+                        load(target, nested = true)
+                    }
+                }
+                row.userId?.takeIf { it > 0 }?.let { owner ->
+                    Item("Пользователь #$owner", icon = pageIcon(usersPage)) {
+                        selected = null
+                        connection.filterUser(owner)
+                        open(profilesPage)
+                    }
+                    Item("Платежи", icon = pageIcon(payPage)) {
+                        selected = null
+                        connection.filterPayments(owner)
+                        open(payPage)
+                    }
+                }
+            }
+        }
+    }
+}

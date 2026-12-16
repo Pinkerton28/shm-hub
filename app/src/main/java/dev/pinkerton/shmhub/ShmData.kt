@@ -27,7 +27,8 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 
-internal val connectedRoutes = setOf(homePage, usersPage, profilesPage, payPage, menuPage, panelPage)
+internal val connectedRoutes = setOf(homePage, usersPage, profilesPage, payPage, menuPage, panelPage) +
+    ReadSection.entries.map { it.route } + listOf(tasksPage, "Сервера", "Услуги", "Настройки")
 
 internal fun readPage(route: String) = when (route) {
     homePage -> ReadPage.HOME
@@ -70,6 +71,11 @@ internal fun ShmData(
     connection: ShmConnection, route: String, open: Open,
     searchRequested: Boolean, onFocused: () -> Unit
 ) {
+    val remote = remoteSection(route)
+    if (remote != null) {
+        SectionBrowser(connection, remote, open, searchRequested, onFocused)
+        return
+    }
     val page = readPage(route) ?: return
     var payment by remember { mutableStateOf<ShmPayment?>(null) }
     var selectedUser by remember { mutableStateOf<ShmUser?>(null) }
@@ -96,8 +102,9 @@ internal fun ShmData(
                     Spacer(Modifier.height(14.dp))
                     Group {
                         Item("Общее количество пользователей", value = report.userCount.toString()) { open(usersPage) }
-                        Item("Услуги пользователей", value = report.services.toString())
+                        Item("Услуги пользователей", value = report.services.toString()) { open(servicesPage) }
                     }
+                    TextButton(onClick = { open("Аналитика") }) { Text("Аналитика") }
                     Label("Платежи")
                     Group {
                         connection.recent.forEach { p -> LivePayment(p) { payment = p } }
@@ -123,7 +130,7 @@ internal fun ShmData(
                 Spacer(Modifier.height(18.dp))
             }
         } else {
-            LiveList(connection, page, searchRequested, onFocused, { selectedUser = it }, { payment = it })
+            LiveList(connection, page, searchRequested, onFocused, open, { selectedUser = it }, { payment = it })
         }
     }
     selectedUser?.let { user ->
@@ -132,6 +139,14 @@ internal fun ShmData(
                 Item("Полное имя", user.name.ifBlank { "Не указано" })
                 Item("Баланс", value = user.balance?.rubles().orEmpty())
                 Item("Заблокирован", value = if (user.blocked) "Да" else "Нет")
+                for (target in listOf(ReadSection.ACCOUNTS, ReadSection.PERSONAL, ReadSection.SERVICES,
+                    ReadSection.WITHDRAWALS, ReadSection.BONUSES, ReadSection.STORAGE)) {
+                    Item(target.title, icon = pageIcon(target.route)) {
+                        selectedUser = null
+                        connection.navigateTo(ReadQuery(target, "user_id", user.id.toString()))
+                        open(target.route)
+                    }
+                }
                 Item("Платежи", icon = pageIcon(payPage)) {
                     selectedUser = null
                     connection.filterPayments(user.id)
@@ -144,7 +159,16 @@ internal fun ShmData(
         HubOverlay("Просмотр платежа", { payment = null }, true) {
             Group {
                 Item("ID", value = row.id.toString())
-                Item("Пользователь", value = row.user.toString())
+                Item("Пользователь", value = row.user.toString()) {
+                    payment = null
+                    connection.filterUser(row.user)
+                    open(usersPage)
+                }
+                Item("Списания пользователя") {
+                    payment = null
+                    connection.navigateTo(ReadQuery(ReadSection.WITHDRAWALS, "user_id", row.user.toString()))
+                    open(withdrawalsPage)
+                }
                 Item("Сумма", value = row.amount.rubles())
                 Item("Плат. система", row.system)
                 Item("Дата", row.date)
@@ -162,7 +186,7 @@ private fun LivePayment(p: ShmPayment, select: () -> Unit) {
 @Composable
 private fun LiveList(
     connection: ShmConnection, page: ReadPage, searchRequested: Boolean, onFocused: () -> Unit,
-    selectUser: (ShmUser) -> Unit, selectPayment: (ShmPayment) -> Unit
+    openSection: Open, selectUser: (ShmUser) -> Unit, selectPayment: (ShmPayment) -> Unit
 ) {
     val users = page == ReadPage.USERS
     val query = if (users) connection.userSearch else connection.paySearch
@@ -180,6 +204,7 @@ private fun LiveList(
         focus.clearFocus()
         connection.refresh(page, offset)
     }
+    if (users) UserSectionLinks(openSection)
     if (!users) Row {
         listOf(true, false).forEach { owner ->
             HubTab(connection.byUser == owner, {

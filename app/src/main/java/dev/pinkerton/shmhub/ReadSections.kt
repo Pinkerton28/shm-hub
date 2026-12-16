@@ -1,0 +1,123 @@
+package dev.pinkerton.shmhub
+
+import org.json.JSONObject
+
+internal enum class ReadSection(
+    val route: String,
+    val endpoint: Endpoint,
+    val filters: Map<String, String> = emptyMap(),
+    val paged: Boolean = true
+) {
+    ANALYTICS("Аналитика", Endpoint.ANALYTICS, paged = false),
+    ACCOUNTS(accountsPage, Endpoint.ACCOUNTS, mapOf("user_id" to "Пользователь", "login" to "Аккаунт")),
+    GROUPS("Пользователи/Группы", Endpoint.GROUPS, mapOf("gid" to "ID")),
+    PERSONAL("Пользователи/Персональные данные", Endpoint.PROFILES, userIdFields()),
+    SERVICES(servicesPage, Endpoint.SERVICES, mapOf("user_id" to "Пользователь",
+        "user_service_id" to "ID", "service_id" to "ID услуги", "parent" to "Родитель")),
+    WITHDRAWALS(withdrawalsPage, Endpoint.WITHDRAWALS, mapOf("user_id" to "Пользователь",
+        "withdraw_id" to "ID", "user_service_id" to "US ID")),
+    BONUSES("Пользователи/Бонусы", Endpoint.BONUSES, userIdFields()),
+    STORAGE("Пользователи/Хранилище", Endpoint.STORAGE, mapOf("user_id" to "Пользователь", "name" to "Название")),
+    PROMO("Пользователи/Промокоды", Endpoint.PROMO, mapOf("id" to "ID", "user_id" to "Создатель")),
+    CATALOG(catalogPage, Endpoint.CATALOG, mapOf("service_id" to "ID", "name" to "Название", "category" to "Категория")),
+    EVENTS(eventsPage, Endpoint.EVENTS, mapOf("id" to "ID", "name" to "Событие", "server_gid" to "Группа серверов")),
+    SERVERS("Сервера/Список", Endpoint.SERVERS, mapOf("server_id" to "ID", "server_gid" to "Группа", "name" to "Имя")),
+    SERVER_GROUPS("Сервера/Группы", Endpoint.SERVER_GROUPS, mapOf("group_id" to "ID", "name" to "Название")),
+    KEYS("Сервера/Ключи", Endpoint.IDENTITIES, mapOf("id" to "ID")),
+    QUEUES("Задачи/Очереди", Endpoint.QUEUES, mapOf("id" to "ID", "name" to "Название")),
+    JOBS("Задачи/Текущие задачи", Endpoint.JOBS, taskFields()),
+    ARCHIVE("Задачи/Архив задач", Endpoint.ARCHIVE, taskFields()),
+    TEMPLATES(libraryPage, Endpoint.TEMPLATES, mapOf("id" to "ID шаблона")),
+    CONFIG("Настройки/Конфигурация", Endpoint.CONFIG, mapOf("key" to "Ключ")),
+    LOGS("Настройки/Логи API", Endpoint.LOGS, mapOf("user_id" to "Пользователь", "response_code" to "Код", "method" to "Метод")),
+    TOPOLOGY("Топология", Endpoint.TOPOLOGY, paged = false),
+    CLOUD(cloudPage, Endpoint.CLOUD, paged = false),
+    SUBSCRIPTION("SHM Cloud/Подписка", Endpoint.SUBSCRIPTION, paged = false),
+    PROVIDERS("SHM Cloud/Платежные системы", Endpoint.PROVIDERS, paged = false),
+    CURRENCIES("SHM Cloud/Конвертер валют", Endpoint.CURRENCIES, paged = false),
+    SHARED("Доступные мне", Endpoint.SHARED, paged = false),
+    MARKET("Маркетплейс", Endpoint.MARKET, paged = false),
+    OWN("Сохранённые в Cloud", Endpoint.OWN, paged = false),
+    VERSIONS("Версии", Endpoint.VERSIONS, paged = false);
+
+    val title get() = route.substringAfterLast('/')
+
+    fun numeric(field: String) = field !in setOf("login", "name", "category", "method", "key") &&
+        !(this == TEMPLATES && field == "id")
+}
+
+private fun userIdFields() = mapOf("user_id" to "Пользователь", "id" to "ID")
+private fun taskFields() = userIdFields() + mapOf("user_service_id" to "US ID", "queue_id" to "Очередь")
+
+internal fun remoteSection(route: String): ReadSection? = when (route) {
+    tasksPage -> ReadSection.JOBS
+    "Сервера" -> ReadSection.SERVERS
+    "Услуги" -> ReadSection.CATALOG
+    "Настройки" -> ReadSection.CONFIG
+    else -> ReadSection.entries.find { it.route == route }
+}
+
+internal data class ReadQuery(
+    val section: ReadSection,
+    val field: String = section.filters.keys.firstOrNull().orEmpty(),
+    val value: String = "",
+    val offset: Int = 0,
+    val months: Int = -1,
+    val path: String = "",
+    val cursor: String = "",
+    val owner: Long? = null,
+    val archived: Boolean = false
+) {
+    fun parameters(): Map<String, String> = buildMap {
+        require(offset >= 0)
+        if (section.paged) {
+            put("offset", offset.toString())
+            put("limit", pageSize.toString())
+            val filter = JSONObject()
+            if (value.isNotEmpty()) {
+                require(field in section.filters && value.length <= 128)
+                if (section.numeric(field)) require(value.toLongOrNull() != null)
+                if (field == "parent") put("parent", value)
+                else filter.put(field, value)
+            }
+            if (section == ReadSection.CATALOG && archived) filter.put("deleted", 1)
+            if (filter.length() > 0) put("filter", filter.toString())
+        }
+        when (section) {
+            ReadSection.ANALYTICS -> {
+                require(months in listOf(-1, 1, 3, 6, 12))
+                put("months", months.toString())
+            }
+            ReadSection.MARKET -> {
+                put("limit", pageSize.toString())
+                if (path.isNotBlank()) {
+                    require(validTemplatePath(path))
+                    put("path", path)
+                }
+                if (cursor.isNotBlank()) {
+                    require(cursor.matches(Regex("[a-zA-Z0-9_-]{1,2048}")))
+                    put("cursor", cursor)
+                }
+            }
+            ReadSection.VERSIONS -> {
+                require(value.matches(Regex("[a-fA-F0-9-]{36}")))
+                put("template_id", value)
+                if (owner != null && owner > 0) put("owner_id", owner.toString())
+            }
+            else -> Unit
+        }
+    }
+}
+
+internal data class ReadRow(
+    val title: String, val note: String = "", val value: String = "",
+    val fields: List<Pair<String, String>> = emptyList(),
+    val links: List<Pair<String, ReadQuery>> = emptyList(),
+    val source: String? = null,
+    val filter: String = "", val userId: Long? = null, val problem: Boolean = false
+)
+
+internal data class ReadResult(
+    val rows: List<ReadRow>, val total: Int = rows.size,
+    val cursor: String = "", val hint: String = ""
+)

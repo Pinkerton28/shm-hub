@@ -137,11 +137,11 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                         searchRequested = true
                         val searchable = if (live) listOf(usersPage, profilesPage, payPage)
                             else listOf(usersPage, profilesPage, payPage, servicesPage, withdrawalsPage, catalogPage, eventsPage, libraryPage)
-                        if (page !in searchable) open(profilesPage)
+                        if (page !in searchable && !(live && remoteSection(page) != null)) open(profilesPage)
                     }
                 }) {
                     if (page == menuPage) Icon(pageIcon(panelPage), panelPage)
-                    else Icon(Icons.Default.Search, if (live && page != payPage) "Поиск пользователей" else searchTitle)
+                    else Icon(Icons.Default.Search, if (live && remoteSection(page) != null) "Поиск в разделе" else searchTitle)
                 }
             }
         },

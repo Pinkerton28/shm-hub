@@ -51,6 +51,7 @@ internal class ShmConnection : ViewModel() {
     private var job: Job? = null
 
     private fun clearData() {
+        requestedSection = null
         overview = null
         payments = null
         users = null
@@ -236,6 +237,30 @@ internal class ShmConnection : ViewModel() {
             }
             timestamp()
         }
+    }
+
+    var requestedSection by mutableStateOf<ReadQuery?>(null)
+        private set
+
+    fun navigateTo(query: ReadQuery) {
+        requestedSection = query
+    }
+
+    fun acceptRequest() { requestedSection = null }
+
+    fun loadSection(query: ReadQuery, loaded: (ReadResult) -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.browse(query) }
+            loaded(result)
+        }
+    }
+
+    fun filterUser(id: Long) {
+        if (busy) return
+        userSearch = id.toString()
+        refresh(ReadPage.USERS)
     }
 
     fun filterPayments(owner: Long) {

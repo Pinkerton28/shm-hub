@@ -1,6 +1,7 @@
 package dev.pinkerton.shmhub
 
 import org.json.JSONObject
+import org.json.JSONArray
 import java.io.ByteArrayOutputStream
 import java.math.BigDecimal
 import okhttp3.HttpUrl
@@ -18,7 +19,36 @@ internal enum class Endpoint(val path: String) {
     USERS("admin/user"),
     SEARCH("admin/user/search"),
     PAYMENTS("admin/user/pay"),
-    STATUSES("admin/user/service/statuses")
+    STATUSES("admin/user/service/statuses"),
+    ACCOUNTS("admin/user/accounts"),
+    GROUPS("admin/user/group"),
+    PROFILES("admin/user/profile"),
+    SERVICES("admin/user/service"),
+    WITHDRAWALS("admin/user/service/withdraw"),
+    BONUSES("admin/user/bonus"),
+    STORAGE("admin/storage/manage"),
+    PROMO("admin/promo"),
+    CATALOG("admin/service"),
+    EVENTS("admin/service/event"),
+    SERVERS("admin/server"),
+    SERVER_GROUPS("admin/server/group"),
+    IDENTITIES("admin/server/identity"),
+    QUEUES("admin/spool/queues"),
+    JOBS("admin/spool"),
+    ARCHIVE("admin/spool/history"),
+    TEMPLATES("admin/template"),
+    CONFIG("admin/config"),
+    LOGS("admin/logs/api"),
+    ANALYTICS("admin/analytics"),
+    TOPOLOGY("admin/topology"),
+    CLOUD("admin/cloud/user"),
+    SUBSCRIPTION("admin/cloud/proxy/service/sub/get"),
+    PROVIDERS("admin/cloud/proxy/service/paysystems/list"),
+    CURRENCIES("admin/cloud/currencies"),
+    SHARED("admin/cloud/template/share/list"),
+    MARKET("admin/cloud/template/public/list"),
+    OWN("admin/cloud/template/own-list"),
+    VERSIONS("admin/cloud/template/info")
 }
 
 internal sealed class ConnectionIssue : Exception() {
@@ -126,8 +156,18 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                 }
                 out.toString("UTF-8")
             }
-            return JSONObject(raw)
+            val objectValue = if (raw.trimStart().startsWith("[")) {
+                JSONObject().put("data", JSONArray(raw))
+            } else JSONObject(raw)
+            if (objectValue.optInt("status", 200) >= 400 || objectValue.opt("error") is String &&
+                objectValue.optString("error").isNotBlank()) fail("Запрос отклонен сервером SHM")
+            return objectValue
         } finally { conn.disconnect() }
+    }
+
+    fun browse(query: ReadQuery): ReadResult {
+        val response = request(query.section.endpoint, query.parameters())
+        return readResponse(query, response)
     }
 
     fun checkGate() {
