@@ -149,7 +149,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                 Text(title, Modifier.padding(start = 5.dp).weight(1f), fontSize = 21.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val badge = if (live) Modifier else Modifier.clickable(onClick = connect)
-                Text(if (live) "Только чтение" else "Демо",
+                if (!live || remoteSection(page) != ReadSection.CONFIG) Text(if (live) "Только чтение" else "Демо",
                     Modifier.clip(CircleShape).then(badge).background(colors.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)

@@ -352,6 +352,15 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun saveSettings(change: ConfigChange, saved: () -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            withContext(Dispatchers.IO) { api.saveSettings(change) }
+            saved()
+        }
+    }
+
     fun <T> readCard(fetch: (ShmApi) -> T, loaded: (T) -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)

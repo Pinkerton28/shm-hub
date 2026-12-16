@@ -133,14 +133,34 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
 
     fun uses(code: String): PromoHistory = promoHistory(code) { request(Endpoint.PROMO, it) }
 
+    fun saveSettings(change: ConfigChange) {
+        saveConfiguration(change, { request(Endpoint.CONFIG, mapOf("limit" to "0")) }) { method, key, payload ->
+            val bytes = transfer(Endpoint.CONFIG, emptyMap(), payload, update = ConfigWrite(method,key))
+            val response = JSONObject(bytes.toString(Charsets.UTF_8))
+            if (response.optInt("status",200) >= 400 || !response.isNull("error") && response.optString("error").isNotBlank())
+                fail("SHM отклонил изменение настроек")
+        }
+    }
+
+    private class ConfigWrite(val method: String, val key: String)
+
     private fun transfer(
         endpoint: Endpoint, query: Map<String, String>, body: JSONObject?,
-        storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null
+        storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
+        update: ConfigWrite? = null
     ): ByteArray {
-        check(endpoint == Endpoint.PASSKEY || (endpoint == Endpoint.LOGIN) == (body != null))
+        if (update != null) {
+            check(endpoint == Endpoint.CONFIG && body != null && query.isEmpty() && storage == null && consoleEnd == null)
+            check((update.method == "POST" && update.key.matches(Regex("[a-zA-Z0-9_-]{1,128}"))) ||
+                (update.method == "PUT" && update.key.isEmpty()))
+        } else check(endpoint == Endpoint.PASSKEY || (endpoint == Endpoint.LOGIN) == (body != null))
         check(storage == null || endpoint == Endpoint.STORAGE && body == null && query.isEmpty())
         check((endpoint == Endpoint.CONSOLE) == (consoleEnd != null))
-        val address = if (storage == null) endpointUrl(server, endpoint, query) else storageUrl(server, storage)
+        val address = when {
+            storage != null -> storageUrl(server, storage)
+            update != null && update.key.isNotEmpty() -> endpointUrl(server, endpoint) + "/" + update.key
+            else -> endpointUrl(server, endpoint, query)
+        }
         val conn = URL(address).openConnection() as HttpsURLConnection
         try {
             conn.instanceFollowRedirects = false
@@ -161,7 +181,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             if (body != null) {
                 val bytes = body.toString().toByteArray()
                 try {
-                    conn.requestMethod = "POST"
+                    conn.requestMethod = update?.method ?: "POST"
                     conn.doOutput = true
                     conn.setFixedLengthStreamingMode(bytes.size)
                     conn.setRequestProperty("Content-Type", "application/json")
@@ -170,6 +190,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = "GET"
 
             val status = conn.responseCode
+            if (update != null && status == 403) fail("Нет прав на изменение настроек")
+            if (update != null && status == 401) throw ConnectionIssue.SignIn()
             if (endpoint == Endpoint.PASSKEY && status in listOf(400, 401, 403)) {
                 fail("SHM отклонил вход по ключу доступа.")
             }

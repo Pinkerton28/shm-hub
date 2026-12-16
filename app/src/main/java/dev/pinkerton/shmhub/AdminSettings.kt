@@ -9,7 +9,8 @@ internal enum class SettingsTab(val title: String) {
 }
 
 internal class Setting(val label: String, val value: String, val template: Boolean = false, val route: String? = null)
-internal class SettingsBlock(val title: String, val items: List<Setting>, val json: String? = null)
+internal class SettingsBlock(val title: String, val items: List<Setting>, val json: String? = null,
+    val editors: List<ConfigEdit> = emptyList())
 
 private fun JSONObject.str(key: String, fallback: String = "") =
     if (isNull(key)) fallback else optString(key).ifBlank { fallback }
@@ -30,7 +31,7 @@ private fun safeUrl(raw: String): String {
     return "$scheme://$host" + if (path.isBlank()) "" else "/" + safePath(path)
 }
 
-private fun days(value: String) = when (value) {
+internal fun days(value: String) = when (value) {
     "0" -> "Никогда"
     "1" -> "1 день"
     "3" -> "3 дня"
@@ -38,7 +39,7 @@ private fun days(value: String) = when (value) {
     "90" -> "3 месяца"
     "180" -> "6 месяцев"
     "365", "366" -> "1 год"
-    "1095" -> "3 года"
+    "1095", "1096" -> "3 года"
     else -> "$value дн."
 }
 
@@ -51,6 +52,7 @@ internal fun settingsBlocks(
     val api = config("api")
     val url = safeUrl(api.str("url"))
     val blocks = mutableListOf<SettingsBlock>()
+    var mailGroups = emptyMap<String,String>()
     fun block(name: String, vararg fields: Pair<String, String>) {
         blocks += SettingsBlock(name, fields.map { Setting(it.first, it.second) })
     }
@@ -62,10 +64,12 @@ internal fun settingsBlocks(
                 "Использовать URL для сброса пароля по токену из письма" to cli.flag("use_for_reset_password"))
             val mail = config("mail")
             val gid = mail.str("server_gid","2").toLongOrNull()?.takeIf { it > 0 }
-            val group = if (gid == null) null else try {
-                get(Endpoint.SERVER_GROUPS,ReadQuery(ReadSection.SERVER_GROUPS,"group_id",gid.toString()).parameters())
-                    .objects("data").singleOrNull()?.takeIf { it.field("group_id") == gid.toString() }
-            } catch (_: ConnectionIssue.Failure) { null }
+            val groups = try {
+                get(Endpoint.SERVER_GROUPS,mapOf("limit" to "0")).objects("data")
+            } catch (_: ConnectionIssue.Failure) { emptyList() }
+            val group = groups.find { it.field("group_id") == gid?.toString() }
+            mailGroups = groups.filter { it.field("group_id").toLongOrNull() != null }
+                .associate { it.field("group_id") to groupLabel(it.field("group_id"), it) }
             val email = mutableListOf(Setting("Группа серверов для отправки почты (server_gid)",
                 groupLabel(gid?.toString().orEmpty(),group), route = gid?.let { "server-group:$it" }),
                 Setting("Email отправителя",mail.str("from")))
@@ -197,5 +201,6 @@ internal fun settingsBlocks(
         }
         SettingsTab.PAYMENTS -> Unit
     }
-    return blocks
+    val editors = configEditors(tab,entries,mailGroups)
+    return blocks.map { SettingsBlock(it.title,it.items,it.json,editors[it.title].orEmpty()) }
 }

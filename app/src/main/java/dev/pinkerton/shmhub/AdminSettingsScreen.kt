@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.sp
 internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(SettingsTab.GENERAL) }
     var revision by remember { mutableIntStateOf(0) }
+    var editor by remember { mutableStateOf<ConfigEdit?>(null) }
+    var saved by remember { mutableStateOf("") }
     var picker by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -37,6 +39,7 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
     val requester = remember { FocusRequester() }
     fun select(next: SettingsTab) {
         focus.clearFocus()
+        saved = ""
         if (next == SettingsTab.PAYMENTS) open(ReadSection.PROVIDERS.route)
         else if (next != tab) {
             tab = next
@@ -78,6 +81,7 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
                     focus.clearFocus()
                 }) { Icon(Icons.Default.Close,"Очистить") } })
         }
+        if (saved.isNotBlank()) Text(saved, Modifier.padding(vertical = 8.dp), color = colors.primary)
         key(tab) {
             CardData(connection, tab.ordinal.toLong(), revision, fetch = { it.configuration(tab) }) { data ->
                 val term = query.trim()
@@ -92,11 +96,21 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
                         if (tab == SettingsTab.ALL) item { Caption("Показано: ${filtered.size}") }
                         if (filtered.isEmpty()) item { Item("Нет данных") }
                         items(filtered) { section ->
-                            SettingsSection(section, open, connection)
+                            SettingsSection(section, open, connection) {
+                                saved = ""
+                                editor = it
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+    editor?.let { form ->
+        SettingsEditor(form, connection, { editor = null }) {
+            editor = null
+            saved = "Сохранено · ${form.title}"
+            revision++
         }
     }
     if (picker) ChoiceSheet("Конфигурация", tab, SettingsTab.entries, { it.title },
@@ -104,26 +118,49 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
 }
 
 @Composable
-private fun SettingsSection(section: SettingsBlock, open: Open, connection: ShmConnection) {
+private fun SettingsSection(section: SettingsBlock, open: Open, connection: ShmConnection, edit: (ConfigEdit) -> Unit) {
     var source by remember(section) { mutableStateOf<String?>(null) }
     var document by remember(section) { mutableStateOf<Setting?>(null) }
     val json = section.json
     if (json != null) {
-        Item(section.title, if (json == "Скрыто") "Значение скрыто" else "JSON") {
-            document = Setting("Значение",json)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                Item(section.title, if (json == "Скрыто") "Значение скрыто" else "JSON") {
+                    document = Setting("Значение",json)
+                }
+            }
+            section.editors.singleOrNull()?.let { form ->
+                IconButton(onClick = { edit(form) }) { Icon(Icons.Default.Edit, "Изменить ${form.title}") }
+            }
         }
         HorizontalDivider(color = colors.surfaceVariant)
     } else {
-        Label(section.title)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Text(section.title, Modifier.weight(1f),fontSize = 18.sp,fontWeight = FontWeight.Bold)
+            section.editors.singleOrNull()?.let { form ->
+                TextButton(onClick = { edit(form) }) { Text("Изменить") }
+            }
+        }
+        if (section.editors.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            section.editors.forEach { form ->
+                HubAction({ edit(form) }, secondary = true) { Text(form.title) }
+            }
+        }
         Group {
             for ((index, field) in section.items.withIndex()) {
                 if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
+                val form = section.editors.firstOrNull { candidate -> candidate.fields.any { it.label == field.label } }
+                    ?: section.editors.singleOrNull()
                 when {
                     field.route != null -> Item(field.label,field.value) { open(field.route) }
                     field.template && field.value.isNotBlank() ->
                         Item(field.label,field.value,icon = pageIcon(libraryPage)) { source = field.value }
                     field.value.length > 120 || field.label.startsWith("Текст письма") && field.value.isNotBlank() ->
                         Item(field.label, field.value.take(110) + if (field.value.length > 110) "…" else "") { document = field }
+                    form != null -> Box(Modifier.fillMaxWidth().clickable { edit(form) }) {
+                        if (field.label.length > 22 || field.value.length > 22) Item(field.label,field.value.ifBlank { "Не задано" })
+                        else FieldRow(field.label,field.value.ifBlank { "Не задано" })
+                    }
                     field.label.length > 22 || field.value.length > 22 -> Item(field.label,field.value.ifBlank { "Не задано" })
                     else -> FieldRow(field.label,field.value.ifBlank { "Не задано" })
                 }

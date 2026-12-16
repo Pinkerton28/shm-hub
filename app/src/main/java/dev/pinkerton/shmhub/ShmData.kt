@@ -49,7 +49,7 @@ internal fun HubMenu(open: Open, host: String?, connect: () -> Unit, exit: () ->
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)) {
         Group {
             if (live) Item("Выйти", host.orEmpty(), icon = Icons.Default.Lock, onClick = exit)
-            else Item("Подключить SHM", "Только чтение", icon = Icons.Default.Lock, onClick = connect)
+            else Item("Подключить SHM", icon = Icons.Default.Lock, onClick = connect)
             entry(panelPage, panelPage)
         }
         sections.forEach { section ->
