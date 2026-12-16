@@ -151,6 +151,15 @@ internal fun SectionBrowser(
             if (query.subject != null) Caption("Услуга пользователя #${query.value}")
         } else SectionTabs(root, section, open) { load(it) }
 
+        if (section == ReadSection.JOBS && !data?.counts.isNullOrEmpty()) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                for ((status, count) in data.counts) {
+                    HubTab(query.status == status, {
+                        load(query.copy(status = if (query.status == status) "" else status, offset = 0))
+                    }, { Text("${currentStatusNames[status] ?: status.statusTitle()} · $count") })
+                }
+            }
+        }
         if (section == ReadSection.ANALYTICS) {
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 periods.forEach { (months, label) ->
@@ -245,6 +254,7 @@ internal fun SectionBrowser(
                             } else Item(row.title, row.note, row.value.take(18), error = row.problem) {
                                 focus.clearFocus()
                                 when {
+                                    row.task != null -> open(row.task.route)
                                     row.server != null -> open(row.server.route)
                                     row.billing != null -> open(row.billing.route)
                                     row.record != null -> current.record = row.record

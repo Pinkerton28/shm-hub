@@ -85,6 +85,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
     var value = ""
     var filter = ""
     var source: SourceRef? = null
+    var task: TaskTarget? = null
     var server: ServerTarget? = null
     var billing: BillingTarget? = null
     var record: ClientRecord? = null
@@ -217,21 +218,23 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
             note = "ID $id"
         }
         ReadSection.QUEUES -> {
+            task = row.taskId("id")?.let { TaskTarget(TaskKind.QUEUE, it) }
             title = title.ifBlank { "Очередь #$id" }
-            note = joinInfo("ID $id", v("created_at"))
-            value = v("status").statusTitle()
-            show("progress" to "Прогресс", "total_added" to "Добавлено", "cnt_success" to "Успешно",
-                "cnt_pending" to "Ожидают", "cnt_fail" to "Ошибок", "cnt_stuck" to "Застряло",
-                "cnt_paused" to "Пауза", "rate_limit" to "Rate limit", "finished_at" to "Завершено")
+            note = joinInfo("ID $id", row.queueState(), v("created_at"))
+            value = row.queueProgress().label
             link(ReadSection.JOBS, "queue_id", id)
             link(ReadSection.ARCHIVE, "queue_id", id)
         }
         ReadSection.JOBS, ReadSection.ARCHIVE -> {
-            val event = row.child("event")
-            val us = v("user_service_id").ifBlank { settings.field("user_service_id") }
-            title = joinInfo(event.field("name").ifBlank { v("event_name") }, event.field("title").ifBlank { v("event_title") })
-                .ifBlank { "Задача #$id" }
-            note = joinInfo("#$id", who, v("executed").ifBlank { v("created") })
+            val archive = section == ReadSection.ARCHIVE
+            val original = if (archive) row.taskId("spool_id") else null
+            task = row.taskId("id")?.let { TaskTarget(if (archive) TaskKind.ARCHIVE else TaskKind.CURRENT, it, original) }
+            val event = row.parsedSettings("event")
+            val us = v("user_service_id").ifBlank { row.parsedSettings()?.field("user_service_id").orEmpty() }
+            title = joinInfo(event?.field("name").orEmpty().ifBlank { v("event_name") },
+                event?.field("title").orEmpty().ifBlank { v("event_title") }).ifBlank { "Задача #${original ?: id}" }
+            note = joinInfo("#${original ?: id}", who, row.taskId("queue_id")?.let { "Очередь #$it" }.orEmpty(),
+                v("executed").ifBlank { v("created") })
             value = v("status").statusTitle()
             filter = value
             error = v("status") in setOf("FAIL", "STUCK", "ERROR")
@@ -285,7 +288,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
         if (section != ReadSection.SERVICES) link(ReadSection.SERVICES, "user_id", owner.toString())
     }
     return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error, billing, record,
-        section == ReadSection.CATALOG && row.childTariffs().isNotEmpty(), server)
+        section == ReadSection.CATALOG && row.childTariffs().isNotEmpty(), server, task)
 }
 
 private fun linkProviders(links: MutableList<Pair<String, ReadQuery>>) {

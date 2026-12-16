@@ -38,6 +38,8 @@ internal enum class Endpoint(val path: String) {
     IDENTITIES("admin/server/identity"),
     QUEUES("admin/spool/queues"),
     JOBS("admin/spool"),
+    JOB_STATUSES("admin/spool/statuses"),
+    CONSOLE("admin/console.cgi"),
     ARCHIVE("admin/spool/history"),
     TEMPLATES("admin/template"),
     CONFIG("admin/config"),
@@ -78,7 +80,8 @@ private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
 
 internal fun endpointUrl(server: HttpUrl, endpoint: Endpoint, query: Map<String, String> = emptyMap()): String {
     val suffix = query.entries.joinToString("&") { encode(it.key) + "=" + encode(it.value) }
-    return "${server.origin()}/shm/v1/${endpoint.path}" + if (suffix.isBlank()) "" else "?$suffix"
+    val prefix = if (endpoint == Endpoint.CONSOLE) "shm" else "shm/v1"
+    return "${server.origin()}/$prefix/${endpoint.path}" + if (suffix.isBlank()) "" else "?$suffix"
 }
 
 internal fun paymentFilter(value: String, byUser: Boolean): String {
@@ -127,10 +130,11 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
 
     private fun transfer(
         endpoint: Endpoint, query: Map<String, String>, body: JSONObject?,
-        storage: ClientRecord.Storage? = null
+        storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null
     ): ByteArray {
         check(endpoint == Endpoint.PASSKEY || (endpoint == Endpoint.LOGIN) == (body != null))
         check(storage == null || endpoint == Endpoint.STORAGE && body == null && query.isEmpty())
+        check((endpoint == Endpoint.CONSOLE) == (consoleEnd != null))
         val address = if (storage == null) endpointUrl(server, endpoint, query) else storageUrl(server, storage)
         val conn = URL(address).openConnection() as HttpsURLConnection
         try {
@@ -138,7 +142,11 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             conn.useCaches = false
             conn.connectTimeout = 12_000
             conn.readTimeout = 20_000
-            conn.setRequestProperty("Accept", if (storage == null) "application/json" else "application/octet-stream")
+            conn.setRequestProperty("Accept", when {
+                storage != null -> "application/octet-stream"
+                consoleEnd != null -> "text/plain"
+                else -> "application/json"
+            })
             conn.setRequestProperty("User-Agent", "SHM-Hub/0.1 Android")
             conn.setRequestProperty("Cache-Control", "no-store")
             if (gateCookie.isNotBlank()) conn.setRequestProperty("Cookie", gateCookie)
@@ -175,6 +183,10 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             if (conn.contentType.orEmpty().contains("text/html", true)) fail("Вместо ответа SHM получена веб-страница.")
             if (storage != null && !conn.contentType.orEmpty().startsWith("application/octet-stream", true))
                 fail("SHM не вернул файл хранилища")
+            if (consoleEnd != null) {
+                if (!conn.contentType.orEmpty().startsWith("text/plain", true)) fail("SHM не вернул журнал")
+                consoleEnd(conn.getHeaderField("x-console-eof") != "0")
+            }
             val limit = if (storage == null) 4_194_304 else 16_777_216
             return conn.inputStream.use { input ->
                 val out = ByteArrayOutputStream()
@@ -197,6 +209,20 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         return catalogChildren(id, request(Endpoint.CATALOG_CHILDREN, mapOf("service_id" to id.toString())))
     }
 
+    fun task(target: TaskTarget): TaskDetails {
+        val section = target.kind.section
+        val params = ReadQuery(section, "id", target.id.toString()).parameters()
+        return taskDetails(target, request(section.endpoint, params))
+    }
+
+    fun logChunk(pipeline: Long, offset: Int): LogChunk {
+        require(pipeline > 0 && offset > 0)
+        var finished = true
+        val bytes = transfer(Endpoint.CONSOLE, mapOf("id" to pipeline.toString(), "offset" to offset.toString()),
+            null, consoleEnd = { finished = it })
+        return LogChunk(bytes, finished)
+    }
+
     fun serverDetails(target: ServerTarget) = loadServerDetails(target) { endpoint, params -> request(endpoint, params) }
 
     fun billingCard(target: BillingTarget) = loadBillingCard(target) { endpoint, params -> request(endpoint, params) }
@@ -208,7 +234,12 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         val groups = if (query.section == ReadSection.EVENTS || query.section == ReadSection.SERVERS) try {
             request(Endpoint.SERVER_GROUPS, mapOf("limit" to "0")).objects("data").associateBy { it.field("group_id") }
         } catch (_: ConnectionIssue.Failure) { emptyMap() } else emptyMap()
-        return readResponse(query, response, groups)
+        val result = readResponse(query, response, groups)
+        if (query.section != ReadSection.JOBS || query.subject != null || query.value.isNotBlank()) return result
+        val counts = try {
+            statusCounts(request(Endpoint.JOB_STATUSES))
+        } catch (_: ConnectionIssue.Failure) { emptyMap() }
+        return result.copy(counts = counts)
     }
 
     fun checkGate(): Boolean {

@@ -28,9 +28,10 @@ internal enum class ReadSection(
         "max_services" to "Макс. кол. услуг", "key_id" to "Ключ")),
     SERVER_GROUPS("Сервера/Группы", Endpoint.SERVER_GROUPS, mapOf("group_id" to "ID", "name" to "Название", "transport" to "Транспорт")),
     KEYS("Сервера/Ключи", Endpoint.IDENTITIES, mapOf("id" to "ID", "name" to "Название")),
-    QUEUES("Задачи/Очереди", Endpoint.QUEUES, mapOf("id" to "ID", "name" to "Название")),
+    QUEUES("Задачи/Очереди", Endpoint.QUEUES, mapOf("id" to "ID", "name" to "Название",
+        "rate_limit" to "Rate limit", "created_at" to "Создано", "finished_at" to "Завершено")),
     JOBS("Задачи/Текущие задачи", Endpoint.JOBS, taskFields()),
-    ARCHIVE("Задачи/Архив задач", Endpoint.ARCHIVE, taskFields()),
+    ARCHIVE("Задачи/Архив задач", Endpoint.ARCHIVE, taskFields() + ("spool_id" to "spool_id")),
     TEMPLATES(libraryPage, Endpoint.TEMPLATES, mapOf("id" to "Название шаблона"), paged = false),
     CONFIG("Настройки/Конфигурация", Endpoint.CONFIG, mapOf("key" to "Ключ")),
     LOGS("Настройки/Логи API", Endpoint.LOGS, mapOf("user_id" to "Пользователь", "response_code" to "Код", "method" to "Метод")),
@@ -51,16 +52,19 @@ internal enum class ReadSection(
         SERVERS -> listOf("1", "0")
         SERVER_GROUPS -> listOf("random", "by-one", "evenly")
         SERVICES -> listOf("ACTIVE", "BLOCK", "NOT PAID", "INIT", "PROGRESS", "ERROR", "REMOVED")
-        JOBS, ARCHIVE -> listOf("NEW", "SUCCESS", "FAIL", "DELAYED", "STUCK", "PAUSED", "SKIPPED", "DELETED")
+        JOBS -> currentStatusNames.keys.toList()
+        ARCHIVE -> listOf("NEW", "SUCCESS", "FAIL", "DELAYED", "STUCK", "PAUSED", "SKIPPED", "DELETED")
         else -> emptyList()
     }
 
-    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "name", "category", "method", "key", "title", "template_id", "kind", "host", "ip", "transport") &&
+    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "name", "category", "method", "key", "title", "template_id", "kind", "host", "ip", "transport", "created", "executed", "delayed", "created_at", "finished_at") &&
         !(this == TEMPLATES && field == "id")
 }
 
 private fun userIdFields() = mapOf("user_id" to "Пользователь", "id" to "ID")
-private fun taskFields() = userIdFields() + mapOf("user_service_id" to "US ID", "queue_id" to "Очередь")
+private fun taskFields() = userIdFields() + mapOf("user_service_id" to "US ID", "queue_id" to "Очередь",
+    "name" to "Событие", "title" to "Название", "prio" to "Приоритет", "created" to "Создано",
+    "executed" to "Выполнено", "delayed" to "Задержка")
 
 internal fun remoteSection(route: String): ReadSection? = when (route) {
     tasksPage -> ReadSection.JOBS
@@ -95,6 +99,9 @@ internal data class ReadQuery(
                 if (field == "parent") put("parent", value)
                 else if (section == ReadSection.EVENTS && field in setOf("category", "template_id"))
                     filter.put("settings", JSONObject().put(field, containsFilter(value)))
+                else if (section in listOf(ReadSection.JOBS, ReadSection.ARCHIVE) && field in setOf("name", "title"))
+                    filter.put("event", JSONObject().put(field,
+                        containsFilter(if (field == "name") value.uppercase() else value)))
                 else if (section == ReadSection.SERVERS && field in setOf("max_services", "key_id"))
                     filter.put("settings", JSONObject().put(field, value.toLong()))
                 else filter.put(field, if (section.numeric(field)) value else containsFilter(value))
@@ -151,12 +158,12 @@ internal data class ReadRow(
     val source: SourceRef? = null,
     val filter: String = "", val userId: Long? = null, val problem: Boolean = false,
     val billing: BillingTarget? = null, val record: ClientRecord? = null, val hasChildren: Boolean = false,
-    val server: ServerTarget? = null
+    val server: ServerTarget? = null, val task: TaskTarget? = null
 )
 
 internal data class ReadResult(
     val rows: List<ReadRow>, val total: Int = rows.size,
-    val cursor: String = "", val hint: String = ""
+    val cursor: String = "", val hint: String = "", val counts: Map<String, Long> = emptyMap()
 )
 
 internal fun searchPattern(text: String): String = buildString {

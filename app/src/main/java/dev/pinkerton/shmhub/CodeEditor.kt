@@ -251,7 +251,7 @@ internal fun SourceViewer(title: String, ref: SourceRef, connection: ShmConnecti
 @Composable
 internal fun ReadOnlyCode(
     title: String, subtitle: String, lines: List<String>?, syntax: String, close: () -> Unit,
-    error: String? = null, retry: () -> Unit = {}
+    error: String? = null, follow: Boolean = false, retry: () -> Unit = {}
 ) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = close,
@@ -282,19 +282,26 @@ internal fun ReadOnlyCode(
                 }
                 content == null -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = codeAccent)
                 content.isEmpty() -> Text("Код пуст", Modifier.padding(16.dp), color = codeMuted)
-                else -> SourceLines(content, syntax)
+                else -> {
+                    if (!error.isNullOrBlank()) TextButton(onClick = retry) { Text("Повторить", color = codeAccent) }
+                    SourceLines(content, syntax, follow)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun SourceLines(lines: List<String>, syntax: String) {
+private fun SourceLines(lines: List<String>, syntax: String, follow: Boolean) {
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(lines, follow) {
+        if (follow && lines.isNotEmpty()) state.scrollToItem(lines.lastIndex)
+    }
     val digits = lines.size.toString().length.coerceAtLeast(2)
     val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp)
     androidx.compose.foundation.lazy.LazyColumn(
         Modifier.fillMaxSize().background(Color(0xFF061426)),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp)
+        state = state, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 14.dp)
     ) {
         items(lines.size) { index ->
             val line = lines[index]

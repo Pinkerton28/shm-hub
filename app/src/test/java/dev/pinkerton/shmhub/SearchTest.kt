@@ -12,7 +12,11 @@ class SearchTest {
         for (section in ReadSection.entries.filter { it.paged }) {
             for (field in section.filters.keys.filterNot { section.numeric(it) }) {
                 val query = ReadQuery(section, field, "a_b%")
-                assertEquals("""%a\_b\%%""", (filter(query).optJSONObject("settings") ?: filter(query)).getJSONObject(field).getString("-like"))
+                val criteria = filter(query)
+                val container = criteria.optJSONObject("settings") ?: criteria.optJSONObject("event") ?: criteria
+                val upper = section in listOf(ReadSection.JOBS, ReadSection.ARCHIVE) && field == "name"
+                val expected = if (upper) """%A\_B\%%""" else """%a\_b\%%"""
+                assertEquals(expected, container.getJSONObject(field).getString("-like"))
             }
         }
         assertFalse(ReadSection.PROMO.numeric("id"))
