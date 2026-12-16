@@ -155,11 +155,7 @@ private fun EventInputs(connection: ShmConnection, v: MutableMap<String,String>)
         val choices = ActionMode.entries.filter { it != ActionMode.COMMAND || group?.transport == "ssh" }
         Pick("Использовать *",mode,choices,{ it.label }) { v["mode"] = it.name }
         when (mode) {
-            ActionMode.TEMPLATE -> CardData(connection,0,0,fetch = { it.templateNames() }) { names ->
-                Pick("Шаблон *",v["template_id"].orEmpty(),names,{ it.ifBlank { "Выберите шаблон" } }) {
-                    v["template_id"] = it
-                }
-            }
+            ActionMode.TEMPLATE -> TemplatePicker(connection,"Шаблон *",v["template_id"].orEmpty()) { v["template_id"] = it }
             ActionMode.COMMAND -> ContentField("Команда",v["cmd"].orEmpty(),false) { v["cmd"] = it }
             ActionMode.SERVER -> Unit
         }

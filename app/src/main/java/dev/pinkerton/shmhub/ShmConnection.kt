@@ -130,7 +130,15 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         if (session == null) stage = Stage.LOGIN else refreshData()
     }
 
+    internal val templateDrafts = mutableStateMapOf<String,Pair<String,Document>>()
+    internal val openTemplates = mutableStateListOf<String>()
     private fun clearData() {
+        templateDrafts.clear()
+        openTemplates.clear()
+        clearOverview()
+    }
+
+    private fun clearOverview() {
         overview = null
         payments = null
         users = null
@@ -300,7 +308,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
 
     private suspend fun refreshData(initial: Batch<ShmUser>? = null) {
         val api = ShmApi(requireNotNull(server), gate, session)
-        clearData()
+        clearOverview()
         val first = initial ?: withContext(Dispatchers.IO) { api.users() }
         stage = Stage.READY
         users = first
@@ -349,6 +357,16 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         perform {
             val result = withContext(Dispatchers.IO) { api.browse(query) }
             loaded(result)
+        }
+    }
+
+    fun updateTemplate(change:TemplateChange,complete:(String)->Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server),gate,session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.templates().apply(change) }
+            complete(result)
+            timestamp()
         }
     }
 

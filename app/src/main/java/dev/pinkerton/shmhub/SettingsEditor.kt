@@ -70,9 +70,7 @@ internal fun SettingsEditor(form: ConfigEdit, connection: ShmConnection, close: 
                 }
                 when {
                     form.key == "telegram" && field.path.endsWith(".template_id") ->
-                        CardData(connection,0,0,fetch = { it.templateNames() }) { names ->
-                            Pick(field.label,value,listOf("") + names,{ it.ifBlank { "Не указан" } },update)
-                        }
+                        TemplatePicker(connection,field.label,value,update)
                     field.choices.isNotEmpty() -> Pick(field.label,value,field.choices.keys.toList(),
                         { field.choices[it] ?: it },update)
                     field.kind == ConfigKind.FLAG -> Flag(field.label,value=="true") { update(it.toString()) }

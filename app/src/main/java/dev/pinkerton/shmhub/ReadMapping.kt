@@ -241,7 +241,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
             add("Версия", version)
             val ref = meta.field("cloud_template_id")
             if (ref.matches(Regex("[a-fA-F0-9-]{36}"))) {
-                links += "Версии" to ReadQuery(ReadSection.VERSIONS, value = ref)
+                links += "Версии" to ReadQuery(ReadSection.VERSIONS, value = ref,localTemplate = id)
             }
             if (id.isNotBlank()) source = SourceRef.Local(id)
         }
@@ -274,7 +274,8 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
     }
     return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error, billing, record,
         section == ReadSection.CATALOG && row.childTariffs().isNotEmpty(), server, task,
-        if (section == ReadSection.GROUPS) v("gid").toLongOrNull() else null)
+        if (section == ReadSection.GROUPS) v("gid").toLongOrNull() else null,
+        if (section == ReadSection.TEMPLATES) row.child("meta").optJSONArray("tags")?.strings().orEmpty() else emptyList())
 }
 
 private fun linkProviders(links: MutableList<Pair<String, ReadQuery>>) {

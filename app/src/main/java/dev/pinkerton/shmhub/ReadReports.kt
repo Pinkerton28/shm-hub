@@ -149,13 +149,15 @@ internal fun cloudRows(query: ReadQuery, obj: JSONObject, array: JSONArray?): Re
                 val meta = it.child("meta")
                 val accessible = section != ReadSection.MARKET || it.optDouble("price", 0.0) == 0.0
                 val history = if (accessible && id.matches(Regex("[a-fA-F0-9-]{36}"))) {
-                    ReadQuery(ReadSection.VERSIONS, value = id, owner = owner)
+                    ReadQuery(ReadSection.VERSIONS, value = id, owner = owner,
+                        catalogOrigin = if (owner != null && owner == obj.taskId("viewer_id")) ReadSection.OWN else section,
+                        author = it.field("owner_login"))
                 } else null
                 rows += ReadRow(it.field("path"), joinInfo(it.field("owner_login"), meta.field("description")),
                     meta.field("version"), it.valuesFor("downloads" to "Скачиваний", "rating" to "Рейтинг",
                         "price" to "Стоимость", "owner_login" to "Автор"),
                     links = listOfNotNull(history?.let { target -> "Версии" to target }),
-                    source = history?.let { target -> SourceRef.Cloud(target) })
+                    source = history?.let { target -> SourceRef.Cloud(target) },tags = meta.optJSONArray("tags")?.strings().orEmpty())
             }
         }
         ReadSection.VERSIONS -> obj.objects("versions").forEach {

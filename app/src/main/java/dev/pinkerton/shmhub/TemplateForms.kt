@@ -60,7 +60,7 @@ fun SettingsForm(path: String, close: () -> Unit) {
 }
 
 @Composable
-private fun ParameterForm(initial: Parameter?, close: () -> Unit, save: (Parameter) -> Unit) {
+internal fun ParameterForm(initial: Parameter?, close: () -> Unit, save: (Parameter) -> Unit) {
     var key by rememberSaveable { mutableStateOf(initial?.key.orEmpty()) }
     var label by rememberSaveable { mutableStateOf(initial?.label.orEmpty()) }
     var kind by rememberSaveable { mutableStateOf(initial?.kind ?: InputKind.TEXT) }
@@ -84,6 +84,8 @@ private fun ParameterForm(initial: Parameter?, close: () -> Unit, save: (Paramet
         if (kind == InputKind.FLAG) {
             Flag("Значение по умолчанию", defaultValue.toBoolean()) { defaultValue = it.toString() }
         } else Field("Значение по умолчанию", defaultValue, false) { defaultValue = it }
+        if (kind == InputKind.DATE) Pick("Относительная дата",defaultValue,listOf("") + relativeDates.keys,
+            { relativeDates[it] ?: "Фиксированная дата" }) { defaultValue = it }
         Field("Подсказка", hint, false) { hint = it }
         Flag("Обязательное поле", required) { required = it }
     }
@@ -145,27 +147,7 @@ fun ExecuteForm(path: String, close: () -> Unit) {
         val output = result.orEmpty()
         HubOverlay("Результат выполнения", { result = null }, false) {
             Caption("Демо · $path · #$uid")
-            when (doc.meta.format) {
-                "QR" -> {
-                    val matrix = remember(output) { runCatching {
-                        QRCodeWriter().encode(output, BarcodeFormat.QR_CODE, 0, 0,
-                            mapOf(EncodeHintType.CHARACTER_SET to "UTF-8"))
-                    }.getOrNull() }
-                    if (matrix != null) Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
-                        drawRect(Color.White)
-                        val unit = size.width / matrix.width
-                        for (x in 0 until matrix.width) for (y in 0 until matrix.height) {
-                            if (matrix[x, y]) drawRect(Color.Black, Offset(x * unit, y * unit), Size(unit, unit))
-                        }
-                    } else Caption("Не удалось создать QR-код")
-                }
-                "HTML" -> Text(android.text.Html.fromHtml(output, android.text.Html.FROM_HTML_MODE_COMPACT).toString())
-                "JSON" -> SourceBlock(Document(runCatching {
-                    if (output.startsWith("[")) JSONArray(output).toString(2) else JSONObject(output).toString(2)
-                }.getOrDefault(output), "JSON"))
-                else -> Unit
-            }
-            SelectionContainer { Text(output.ifBlank { "Шаблон не вернул данные" }, fontFamily = FontFamily.Monospace) }
+            TemplateOutput(output,doc.meta.format)
             HubAction(onClick = { result = null }) { Text("Назад") }
         }
         return
@@ -284,4 +266,29 @@ fun checkPartnerFields(values: Map<String, String>) {
     require(values.getValue("manual_cap").toLongOrNull()?.let { it >= 0 } == true) {
         "Укажите целый лимит от нуля"
     }
+}
+
+@Composable
+internal fun TemplateOutput(output:String,format:String) {
+    when (format) {
+        "QR","qrcode","qrcode_png" -> {
+            val matrix = remember(output) { runCatching {
+                QRCodeWriter().encode(output, BarcodeFormat.QR_CODE, 0, 0,
+                    mapOf(EncodeHintType.CHARACTER_SET to "UTF-8"))
+            }.getOrNull() }
+            if (matrix != null) Canvas(Modifier.fillMaxWidth().aspectRatio(1f)) {
+                drawRect(Color.White)
+                val unit = size.width / matrix.width
+                for (x in 0 until matrix.width) for (y in 0 until matrix.height) {
+                    if (matrix[x, y]) drawRect(Color.Black, Offset(x * unit, y * unit), Size(unit, unit))
+                }
+            } else Caption("Не удалось создать QR-код")
+        }
+        "HTML","html" -> Text(android.text.Html.fromHtml(output, android.text.Html.FROM_HTML_MODE_COMPACT).toString())
+        "JSON","json" -> SourceBlock(Document(runCatching {
+            if (output.startsWith("[")) JSONArray(output).toString(2) else JSONObject(output).toString(2)
+        }.getOrDefault(output), "JSON"))
+        else -> Unit
+    }
+    SelectionContainer { Text(output.ifBlank { "Шаблон не вернул данные" }, fontFamily = FontFamily.Monospace) }
 }

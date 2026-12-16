@@ -85,6 +85,11 @@ internal fun SectionBrowser(
     val current = navigation.current
     val query = current.query
     val section = query.section
+    var newTemplate by remember(current) { mutableStateOf(false) }
+    var folder by remember(current) { mutableStateOf("") }
+    var mode by remember(current) { mutableStateOf("Все") }
+    var descending by remember(current) { mutableStateOf(false) }
+    val local = section == ReadSection.TEMPLATES
     var newPerson by remember(current) { mutableStateOf<PeopleKind?>(null) }
     var newTask by remember(current) { mutableStateOf(false) }
     var newServer by remember(current) { mutableStateOf<ServerKind?>(null) }
@@ -144,9 +149,22 @@ internal fun SectionBrowser(
         statuses.isNotEmpty() -> value.statusTitle()
         else -> value
     }
-    val shown = data?.rows.orEmpty().filter {
+    val matches = data?.rows.orEmpty().filter {
         (category.isBlank() || category == it.filter) && it.matchesSearch(section, term)
     }
+    val shown = if (!local) matches else matches.filter {
+        when (mode) {
+            "Избранное" -> it.title in data?.favorites.orEmpty()
+            "Открытые" -> it.title in connection.openTemplates
+            "Каталоги" -> it.title.substringBeforeLast('/',"") == folder
+            else -> true
+        }
+    }.sortedBy { it.title.lowercase() }.let { if (descending) it.reversed() else it }
+    val folders = if (local && mode == "Каталоги") matches.mapNotNull {
+        val prefix = if (folder.isEmpty()) "" else "$folder/"
+        val rest = it.title.removePrefix(prefix)
+        if (it.title.startsWith(prefix) && '/' in rest) prefix + rest.substringBefore('/') else null
+    }.distinct().sorted() else emptyList()
     val numeric = section.paged && section.numeric(field)
     fun search() {
         if (section.paged) load(query.copy(field = field, value = current.term.trim(), offset = 0)) else focus.clearFocus()
@@ -163,6 +181,20 @@ internal fun SectionBrowser(
             if (query.subject != null) Caption("Услуга пользователя #${query.value}")
         } else SectionTabs(root, section, open) { load(it) }
 
+        if (local) {
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                TextButton(onClick = { newTemplate = true },enabled = !connection.busy) { Text("Новый шаблон") }
+                for (option in listOf("Все","Избранное","Открытые","Каталоги")) HubTab(mode == option,{
+                    mode = option
+                    folder = ""
+                },{ Text(option) })
+                TextButton(onClick = { descending = !descending }) { Text(if (descending) "Я → А" else "А → Я") }
+            }
+            if (mode == "Избранное" && data != null && data.favorites == null) Caption("Не удалось получить избранное")
+            if (mode == "Каталоги" && folder.isNotEmpty()) TextButton(onClick = { folder = folder.substringBeforeLast('/',"") }) {
+                Text("↑ $folder")
+            }
+        }
         if (section == ReadSection.JOBS && !data?.counts.isNullOrEmpty()) {
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 for ((status, count) in data.counts) {
@@ -277,12 +309,19 @@ internal fun SectionBrowser(
             key(query, category, if (section.paged) "" else term) {
                 Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
                     LazyColumn(state = current.position) {
-                        if (shown.isEmpty()) item { Item("Нет данных") }
+                        items(folders.size) { i -> Item("▸ " + folders[i].substringAfterLast('/'),"Каталог") { folder = folders[i] } }
+                        if (shown.isEmpty() && folders.isEmpty()) item { Item("Нет данных") }
                         itemsIndexed(shown) { _, row ->
                             if (row.billing?.kind == CardKind.SERVICE || row.hasChildren) {
                                 ServiceBranch(connection, row, current, emptyList()) { route ->
                                     focus.clearFocus()
                                     open(route)
+                                }
+                            } else if (local) {
+                                Item((if (row.title in data.favorites.orEmpty()) "★ " else "") + row.title,
+                                    joinInfo(row.note,row.tags.joinToString(", ")),if (row.title in connection.templateDrafts) "Черновик" else row.value) {
+                                    focus.clearFocus()
+                                    selected = row
                                 }
                             } else Item(row.title, row.note, row.value.take(18), error = row.problem) {
                                 focus.clearFocus()
@@ -315,6 +354,10 @@ internal fun SectionBrowser(
         current.record = null
         notice = message
         reload++
+    }
+    if (newTemplate) LiveEditor(connection,"",{ newTemplate = false }) {
+        newTemplate = false
+        changed("Создан шаблон · $it")
     }
     newPerson?.let { kind ->
         fun finish(message:String) {
@@ -350,7 +393,18 @@ internal fun SectionBrowser(
     }
     selected?.let { row ->
         var viewing by remember(row) { mutableStateOf(false) }
-        HubOverlay(row.title, { selected = null }, row.fields.size < 10) {
+        HubOverlay(row.title, { selected = null }, row.fields.size < 10 && row.source == null,secure = row.source != null) {
+            when (val ref = row.source) {
+                is SourceRef.Local -> {
+                    LocalTemplateActions(connection,ref.id,data?.favorites,{ load(it,true) },::changed)
+                    if (mode == "Открытые") TextButton(onClick = {
+                        connection.openTemplates.remove(ref.id)
+                        selected = null
+                    }) { Text("Закрыть документ") }
+                }
+                is SourceRef.Cloud -> CloudTemplateActions(connection,row,ref,section,::changed)
+                null -> Unit
+            }
             if (row.source != null) {
                 HubAction({ viewing = true }, Modifier.fillMaxWidth(), enabled = !connection.busy) {
                     Text("Посмотреть код")
@@ -362,7 +416,7 @@ internal fun SectionBrowser(
                 row.fields.forEach { (label, text) -> Item(label, text) }
             }
             Group {
-                row.links.forEach { (label, target) ->
+                row.links.filterNot { row.source is SourceRef.Local && it.first == "Версии" }.forEach { (label, target) ->
                     Item(label, icon = if (target.section.route in destinations) pageIcon(target.section.route) else null) {
                         load(target, nested = true)
                     }
@@ -388,7 +442,7 @@ internal fun SectionBrowser(
 internal fun ReadRow.matchesSearch(section: ReadSection, text: String): Boolean {
     val term = text.trim()
     if (section.paged || term.isEmpty()) return true
-    if (title.contains(term, ignoreCase = true)) return true
+    if (title.contains(term, ignoreCase = true) || tags.any { it.contains(term,true) }) return true
     return section != ReadSection.TEMPLATES &&
         (note.contains(term, ignoreCase = true) || value.contains(term, ignoreCase = true))
 }

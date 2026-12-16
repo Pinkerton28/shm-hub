@@ -91,6 +91,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 } else if (!sent && !connection.busy) {
                     sent = true
                     when (change) {
+                        is TemplateChange -> connection.updateTemplate(change,done)
                         is AdminChange -> connection.updateAdmin(change,{ createPasskey(context,it,change.name) },done)
                         is PeopleChange -> connection.updatePeople(change,done)
                         is TaskChange -> connection.updateTask(change,done)
@@ -103,6 +104,13 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 Text(when {
                     review == null -> "Проверить"
                     delete -> "Удалить"
+                    review is TemplateChange -> when ((review as TemplateChange).action) {
+                        TemplateAction.RUN -> "Выполнить"
+                        TemplateAction.CREATE,TemplateAction.CLONE -> "Создать"
+                        TemplateAction.RENAME -> "Переименовать"
+                        TemplateAction.SHARE -> "Применить"
+                        else -> "Сохранить"
+                    }
                     review is AdminChange -> when ((review as AdminChange).action) {
                         AdminAction.SEND -> "Отправить"
                         AdminAction.SET_HOOK -> "Установить"
@@ -230,9 +238,7 @@ private fun PromoForm(connection: ShmConnection, item: ClientRecord.Promo?, dele
                 HubField(length,{ length = it },label = "Длина кода *",keyboardOptions = numbers)
                 HubField(prefix,{ prefix = it },label = "Префикс")
             }
-            if (item == null) CardData(connection,0L,0,fetch = { it.templateNames() }) { templates ->
-                Pick("Шаблон *",template,templates,{ it.ifBlank { "Выберите шаблон" } }) { template = it }
-            }
+            if (item == null) TemplatePicker(connection,"Шаблон *",template) { template = it }
             ContentField("Настройки",extra,true) { extra = it }
         }
     }

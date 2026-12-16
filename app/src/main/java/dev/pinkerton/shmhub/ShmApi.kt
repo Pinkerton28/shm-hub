@@ -63,6 +63,18 @@ internal enum class Endpoint(val path: String) {
     CONSOLE("admin/console.cgi"),
     ARCHIVE("admin/spool/history"),
     TEMPLATES("admin/template"),
+    TEMPLATE_RENAME("admin/template-rename"),
+    FAVORITES("admin/template-favorites"),
+    EXECUTE("admin/template-execute"),
+    VERSION_SAVE("admin/cloud/template/save"),
+    AUTHOR("admin/cloud/template/identity"),
+    SHARE_TEMPLATE("admin/cloud/template/share"),
+    UNPUBLISH("admin/cloud/template/public/unpublish"),
+    VOTE("admin/cloud/template/public/vote"),
+    TRACKING("admin/cloud/template/tracking"),
+    DELETE_VERSION("admin/cloud/template/delete"),
+    DELETE_VERSIONS("admin/cloud/template/delete-all"),
+
     CONFIG("admin/config"),
     OTP_STATUS("user/otp"),
     OTP_SETUP("user/otp/setup"),
@@ -173,6 +185,36 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
+
+    private class TemplateWrite(val change:TemplateChange):Write {
+        override val method = change.action.method
+    }
+
+    fun templates() = TemplateGateway({ endpoint,params -> request(endpoint,params) }) { change,body ->
+        val raw = transfer(change.action.endpoint,change.query,body,update = TemplateWrite(change)).toString(Charsets.UTF_8)
+        if (change.action.endpoint == Endpoint.TEMPLATES && body != null && raw.trim() == body.getString("id"))
+            JSONObject().put("status",200)
+        else JSONObject(raw)
+    }
+
+    fun cloudInfo(query:ReadQuery):JSONObject {
+        require(query.section == ReadSection.VERSIONS)
+        val info = request(Endpoint.VERSIONS,query.parameters()).templatePayload()
+        if (info.field("template_id") != query.value) fail("Облачный шаблон не совпадает")
+        return info
+    }
+
+    fun cloudCopy(query:ReadQuery,revision:CloudRevision):JSONObject {
+        require(query.section == ReadSection.VERSIONS && revision.version.matches(Regex("""[0-9]+\.[0-9]+\.[0-9]+""")))
+        val result = request(Endpoint.VERSION_SOURCE,query.parameters() + ("version" to revision.version)).templatePayload()
+        val row = if (result.has("template")) result else result.templatePayload()
+        if (row.field("template_id") != query.value || row.revision() != revision ||
+            !revision.hash.matches(Regex("[a-f0-9]{64}")) || row.opt("template") !is String) fail("Обновите список версий")
+        return row
+    }
+
+    fun cloudAuthor() = request(Endpoint.AUTHOR).templatePayload().field("login")
+    fun tracking(query:ReadQuery) = request(Endpoint.TRACKING,query.parameters()).templatePayload()
 
     private class AdminWrite(val change:AdminChange): Write {
         override val method = change.action.method
@@ -325,7 +367,12 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is AdminWrite) {
+        if (update is TemplateWrite) {
+            val change = update.change
+            check(storage == null && consoleEnd == null && endpoint == change.action.endpoint && query == change.query)
+            check((body == null) == (change.action == TemplateAction.DELETE))
+            if (change.action == TemplateAction.RUN) check(body?.getLong("user_id") == change.user)
+        } else if (update is AdminWrite) {
             val change = update.change
             check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query())
             check(change.action != AdminAction.ADD_BOT)
@@ -424,7 +471,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                 if (update.change.action == AdminAction.SET_HOOK) fail("Проверьте вебхук. Прежний мог быть удален.")
                 fail("SHM не подтвердил действие (HTTP $status). Обновите раздел.")
             }
-            if ((update is RecordWrite || update is CatalogWrite || update is ServerWrite || update is TaskWrite || update is PeopleWrite) && status in 400..599 && status != 401) {
+            if ((update is RecordWrite || update is CatalogWrite || update is ServerWrite || update is TaskWrite || update is PeopleWrite || update is TemplateWrite) && status in 400..599 && status != 401) {
                 if (status == 403) fail("Нет прав на это действие.")
                 fail("SHM не подтвердил операцию (HTTP $status). Обновите список перед повтором.")
             }
@@ -534,6 +581,10 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             request(Endpoint.SERVER_GROUPS, mapOf("limit" to "0")).objects("data").associateBy { it.field("group_id") }
         } catch (_: ConnectionIssue.Failure) { emptyMap() } else emptyMap()
         val result = readResponse(query, response, groups)
+        if (query.section == ReadSection.TEMPLATES) {
+            val starred = try { templates().favorites().toSet() } catch (_:ConnectionIssue.Failure) { null }
+            return result.copy(favorites = starred)
+        }
         if (query.section != ReadSection.JOBS || query.subject != null || query.value.isNotBlank()) return result
         val counts = try {
             statusCounts(request(Endpoint.JOB_STATUSES))

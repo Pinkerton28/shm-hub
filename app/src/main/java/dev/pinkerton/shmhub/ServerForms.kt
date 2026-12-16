@@ -159,9 +159,7 @@ private fun ServerInputs(connection: ShmConnection, source: ServerSource?, actio
     val modes = if (transport == "ssh") listOf("template","cmd") else listOf("template")
     Pick("Использовать *",v.getValue("mode"),modes,{ if (it == "cmd") "Команду" else "Шаблон" }) { v["mode"] = it }
     if (v["mode"] == "cmd") ContentField("Команда *",v["cmd"].orEmpty(),false) { v["cmd"] = it }
-    else CardData(connection,0,0,fetch = { it.templateNames() }) { names ->
-        Pick("Шаблон *",v["template_id"].orEmpty(),names,{ it.ifBlank { "Выберите шаблон" } }) { v["template_id"] = it }
-    }
+    else TemplatePicker(connection,"Шаблон *",v["template_id"].orEmpty()) { v["template_id"] = it }
     ContentField("Настройки",extra,true,change = edit)
     if (action == ServerAction.EDIT && source != null) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

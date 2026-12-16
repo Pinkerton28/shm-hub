@@ -59,7 +59,19 @@ class ShmApiTest {
         assertEquals("$adminOrigin/shm/v1/admin/transport/ssh/test",endpointUrl(admin,Endpoint.SSH_TEST))
         assertEquals("$adminOrigin/shm/v1/admin/transport/ssh/init",endpointUrl(admin,Endpoint.SSH_INIT))
         assertEquals("$adminOrigin/shm/v1/admin/server/identity/generate",endpointUrl(admin,Endpoint.GENERATE_KEY))
-        val publicAndBase = setOf("user/otp/setup","user/passkey/register","admin/config/telegram",
+        val publicAndBase = setOf(
+            "admin/template-rename",
+            "admin/template-favorites",
+            "admin/template-execute",
+            "admin/cloud/template/save",
+            "admin/cloud/template/identity",
+            "admin/cloud/template/share",
+            "admin/cloud/template/public/unpublish",
+            "admin/cloud/template/public/vote",
+            "admin/cloud/template/tracking",
+            "admin/cloud/template/delete",
+            "admin/cloud/template/delete-all",
+            "user/otp/setup","user/passkey/register","admin/config/telegram",
             "telegram/send_message","telegram/get_updates","telegram/set_webhook","telegram/delete_webhook",
             "admin/spool/manual/pause","admin/spool/manual/resume",
             "admin/spool/manual/retry","admin/spool/manual/success","admin/spool/queues/pause",

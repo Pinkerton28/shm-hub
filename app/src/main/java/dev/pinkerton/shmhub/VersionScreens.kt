@@ -164,7 +164,7 @@ fun compareLines(before: String, after: String): List<Difference> {
 }
 
 @Composable
-private fun Changes(a: Document, b: Document) {
+internal fun Changes(a: Document, b: Document) {
     val diff = remember(a, b) { compareLines(a.text, b.text) }
     if (diff.isEmpty()) Caption("Код совпадает")
     if (a.meta != b.meta) Caption("Отличаются настройки, описание или форма")

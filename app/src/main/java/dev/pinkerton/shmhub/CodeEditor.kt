@@ -83,8 +83,22 @@ fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) 
     val source = demo.directory.templates[template].orEmpty()
     val syntax = demo.directory.syntax[template] ?: languages.first()
     val draft = demo.directory.drafts[template]
+    TemplateCode(template,source,syntax,draft,close,false,{ doc ->
+        val drafts = demo.directory.drafts
+        demo.directory = demo.directory.copy(drafts = if (doc == null) drafts - template else drafts + (template to doc))
+    }) { id,doc ->
+        require(template.isNotEmpty() || id !in demo.directory.templates) { "Шаблон уже существует" }
+        demo.directory = demo.directory.write(id,doc.copy(meta = demo.directory.metadata[id] ?: TemplateMeta()))
+        onSave(id)
+    }
+}
+
+@Composable
+internal fun TemplateCode(template:String,source:String,syntax:String,draft:Document?,close:()->Unit,
+                          secure:Boolean,stash:(Document?)->Unit,submit:(String,Document)->Unit) {
     var name by rememberSaveable { mutableStateOf(template) }
-    var code by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(draft?.text ?: source)) }
+    var code by if (secure) remember { mutableStateOf(TextFieldValue(draft?.text ?: source)) }
+        else rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(draft?.text ?: source)) }
     var language by rememberSaveable { mutableStateOf(draft?.language ?: syntax) }
     var picker by remember { mutableStateOf(false) }
     var snippets by remember { mutableStateOf(false) }
@@ -105,12 +119,10 @@ fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) 
     fun save() {
         val id = name.trim()
         if (!validTemplatePath(id)) { error = "Укажите имя или каталог/имя без расширения"; return }
-        if (template.isEmpty() && id in demo.directory.templates) { error = "Шаблон уже существует"; return }
-        demo.directory = demo.directory.write(id,
-            Document(code.text, language, demo.directory.metadata[id] ?: TemplateMeta()))
-        onSave(id)
+        try { submit(id,Document(code.text,language)) }
+        catch (e:IllegalArgumentException) { error = e.message ?: "Проверьте шаблон" }
     }
-    HubWindow(::leave) {
+    HubWindow(::leave,secure) {
         val requester = remember { FocusRequester() }
         val keyboard = LocalSoftwareKeyboardController.current
         Column(Modifier.fillMaxSize().background(codeBackground).safeDrawingPadding().imePadding()) {
@@ -176,13 +188,12 @@ fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) 
     }
     if (picker) ChoiceSheet("Подсветка", language, languages, { it }, { picker = false }) { language = it }
     if (discard) Form("Несохранённые изменения", "Закрыть без сохранения", { discard = false }, {
-        demo.directory = demo.directory.copy(drafts = demo.directory.drafts - template)
+        stash(null)
         close()
     }, bottom = true) {
         Text(name.ifBlank { "Новый шаблон" })
         if (template.isNotEmpty()) HubAction(onClick = {
-            demo.directory = demo.directory.copy(drafts = demo.directory.drafts +
-                (template to Document(code.text, language)))
+            stash(Document(code.text,language))
             close()
         }, secondary = true) { Text("Сохранить черновик") }
     }

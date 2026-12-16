@@ -88,7 +88,8 @@ internal data class ReadQuery(
     val owner: Long? = null,
     val archived: Boolean = false,
     val subject: Long? = null,
-    val status: String = ""
+    val status: String = "",
+    val catalogOrigin: ReadSection? = null, val author: String = "", val localTemplate: String = ""
 ) {
     fun parameters(): Map<String, String> = buildMap {
         require(offset >= 0 && (status.isEmpty() || status in section.statuses))
@@ -167,13 +168,13 @@ internal data class ReadRow(
     val source: SourceRef? = null,
     val filter: String = "", val userId: Long? = null, val problem: Boolean = false,
     val billing: BillingTarget? = null, val record: ClientRecord? = null, val hasChildren: Boolean = false,
-    val server: ServerTarget? = null, val task: TaskTarget? = null, val groupId: Long? = null
+    val server: ServerTarget? = null, val task: TaskTarget? = null, val groupId: Long? = null, val tags: List<String> = emptyList()
 )
 
 internal data class ReadResult(
     val rows: List<ReadRow>, val total: Int = rows.size,
     val cursor: String = "", val hint: String = "", val counts: Map<String, Long> = emptyMap(),
-    val statistics: List<Pair<String,String>> = emptyList()
+    val statistics: List<Pair<String,String>> = emptyList(), val favorites: Set<String>? = null
 )
 
 internal fun searchPattern(text: String): String = buildString {

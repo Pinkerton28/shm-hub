@@ -78,9 +78,7 @@ internal fun TaskForm(connection: ShmConnection, action: TaskAction, source: Tas
                     revision++
                     addGroup = false
                 }
-                CardData(connection,0,0,fetch = { it.templateNames() }) { names ->
-                    Pick("Шаблон",template,listOf("") + names,{ it.ifBlank { "Не указан" } }) { template = it }
-                }
+                TemplatePicker(connection,"Шаблон",template) { template = it }
                 HubField(priority,{ priority = it },label = "Приоритет *",keyboardOptions = numbers)
                 HubField(period,{ period = it },label = "Периодичность (сек)",keyboardOptions = numbers)
                 if (all) TaskRateInput(rate,custom) { value,manual -> rate = value; custom = manual }

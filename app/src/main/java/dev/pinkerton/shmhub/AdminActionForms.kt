@@ -135,10 +135,7 @@ internal fun AdminActionForm(connection:ShmConnection,dialog:AdminDialog,close:(
                         LaunchedEffect(info) { bot = info }
                     }
                     HubField(name,{ name = it },label = "Имя профиля *")
-                    CardData(connection,0,0,fetch = { it.templateNames() }) { names ->
-                        Pick("Шаблон",values["template_id"].orEmpty(),listOf("") + names,
-                            { it.ifBlank { "Не указан" } }) { values["template_id"] = it }
-                    }
+                    TemplatePicker(connection,"Шаблон",values["template_id"].orEmpty()) { values["template_id"] = it }
                     HubField(values["description"].orEmpty(),{ values["description"] = it },label = "Описание")
                     HubField(values["chat_id"].orEmpty(),{ values["chat_id"] = it },label = "chat_id")
                     for ((key,label) in mapOf("token" to "Токен бота *","secret" to "Секретный ключ для вебхука")) {
