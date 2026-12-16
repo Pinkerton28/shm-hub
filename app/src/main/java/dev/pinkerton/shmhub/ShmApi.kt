@@ -215,24 +215,13 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         return Batch(rows, reply.optInt("items", rows.size))
     }
 
-    fun users(search: String = "", offset: Int = 0): Batch<ShmUser> {
-        val query = mutableMapOf("limit" to pageSize.toString(), "offset" to offset.toString())
-        val endpoint = when {
-            search.isBlank() -> Endpoint.USERS
-            search.toLongOrNull() != null -> {
-                query["filter"] = JSONObject().put("user_id", search).toString()
-                Endpoint.USERS
-            }
-            else -> {
-                query["text"] = search.take(128)
-                Endpoint.SEARCH
+    fun users(search: String = "", offset: Int = 0): Batch<ShmUser> =
+        profilePage(search, offset) { endpoint, query ->
+            batch(request(endpoint, query)) { row ->
+                ShmUser(row.requiredId("user_id"), row.string("full_name").ifBlank { row.string("login") },
+                    row.string("balance").toBigDecimalOrNull(), row.string("block") in setOf("1", "true"))
             }
         }
-        return batch(request(endpoint, query)) { row ->
-            ShmUser(row.requiredId("user_id"), row.string("full_name").ifBlank { row.string("login") },
-                row.string("balance").toBigDecimalOrNull(), row.string("block") in setOf("1", "true"))
-        }
-    }
 
     fun payments(search: String = "", byUser: Boolean = true, offset: Int = 0): Batch<ShmPayment> {
         val query = mutableMapOf("limit" to pageSize.toString(), "offset" to offset.toString(),

@@ -130,7 +130,15 @@ internal fun SectionBrowser(
     }
 
     val data = result
-    val categories = data?.rows.orEmpty().map { it.filter }.filter(String::isNotBlank).distinct()
+    val statuses = section.statuses
+    val categories = if (statuses.isNotEmpty()) statuses else
+        data?.rows.orEmpty().map { it.filter }.filter(String::isNotBlank).distinct()
+    val chosen = if (statuses.isEmpty()) category else query.status
+    fun categoryLabel(value: String) = when {
+        value.isEmpty() -> "Все"
+        statuses.isNotEmpty() -> value.statusTitle()
+        else -> value
+    }
     val shown = data?.rows.orEmpty().filter {
         (category.isBlank() || category == it.filter) && it.matchesSearch(section, term)
     }
@@ -201,14 +209,16 @@ internal fun SectionBrowser(
             if (data.hint.isNotBlank()) Caption(data.hint)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val count = data.rows.size
-                val range = if (section.paged && count > 0) "${query.offset + 1}–${query.offset + count} из ${data.total}"
+                val range = if (section.paged && !section.fullList && count > 0) "${query.offset + 1}–${query.offset + count} из ${data.total}"
                     else "Показано: ${shown.size}"
                 Caption(range)
-                Spacer(Modifier.weight(1f))
+                if (categories.size <= 1) Spacer(Modifier.weight(1f))
                 if (categories.size > 1) {
-                    TextButton(onClick = { choosing = true }) { Text(category.ifBlank { "Все" }, maxLines = 1) }
+                    TextButton(onClick = { choosing = true }, modifier = Modifier.weight(2f)) {
+                        Text(categoryLabel(chosen), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
                 }
-                if (section.paged) {
+                if (section.paged && !section.fullList) {
                     IconButton(onClick = { load(query.copy(offset = query.offset - pageSize)) },
                         enabled = query.offset > 0) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Предыдущая страница") }
                     IconButton(onClick = { load(query.copy(offset = query.offset + pageSize)) },
@@ -219,8 +229,11 @@ internal fun SectionBrowser(
                     TextButton(onClick = { load(query.copy(cursor = data.cursor), true) }) { Text("Далее") }
                 }
             }
-            if (choosing) ChoiceSheet("Фильтр", category, listOf("") + categories,
-                { it.ifBlank { "Все" } }, { choosing = false }) { category = it }
+            if (choosing) ChoiceSheet("Фильтр", chosen, listOf("") + categories,
+                ::categoryLabel, { choosing = false }) { selection ->
+                if (statuses.isEmpty()) category = selection
+                else if (selection != query.status) load(query.copy(status = selection, offset = 0))
+            }
             key(query, category, if (section.paged) "" else term) {
                 Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
                     LazyColumn(state = if (section in cloudLibrary || section == ReadSection.VERSIONS)

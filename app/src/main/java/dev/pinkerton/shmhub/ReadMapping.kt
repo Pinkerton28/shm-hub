@@ -35,6 +35,9 @@ internal fun String.statusTitle() = when (this) {
     "NEW" -> "Новая"
     "STUCK" -> "Застряла"
     "PAUSED" -> "Приостановлена"
+    "SKIPPED" -> "Пропущена"
+    "DELAYED" -> "Отложена"
+    "DELETED" -> "Удалена"
     else -> this
 }
 

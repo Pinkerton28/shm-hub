@@ -42,7 +42,14 @@ internal enum class ReadSection(
 
     val title get() = route.substringAfterLast('/')
 
-    fun numeric(field: String) = field !in setOf("login", "name", "category", "method", "key") &&
+    val fullList get() = this == CATALOG || this == EVENTS
+    val statuses: List<String> get() = when (this) {
+        SERVICES -> listOf("ACTIVE", "BLOCK", "NOT PAID", "INIT", "PROGRESS", "ERROR", "REMOVED")
+        JOBS, ARCHIVE -> listOf("NEW", "SUCCESS", "FAIL", "DELAYED", "STUCK", "PAUSED", "SKIPPED", "DELETED")
+        else -> emptyList()
+    }
+
+    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "name", "category", "method", "key") &&
         !(this == TEMPLATES && field == "id")
 }
 
@@ -66,20 +73,22 @@ internal data class ReadQuery(
     val path: String = "",
     val cursor: String = "",
     val owner: Long? = null,
-    val archived: Boolean = false
+    val archived: Boolean = false,
+    val status: String = ""
 ) {
     fun parameters(): Map<String, String> = buildMap {
-        require(offset >= 0)
+        require(offset >= 0 && (status.isEmpty() || status in section.statuses))
         if (section.paged) {
             put("offset", offset.toString())
-            put("limit", pageSize.toString())
+            put("limit", if (section.fullList) "0" else pageSize.toString())
             val filter = JSONObject()
             if (value.isNotEmpty()) {
                 require(field in section.filters && value.length <= 128)
                 if (section.numeric(field)) require(value.toLongOrNull() != null)
                 if (field == "parent") put("parent", value)
-                else filter.put(field, value)
+                else filter.put(field, if (section.numeric(field)) value else containsFilter(value))
             }
+            if (status.isNotEmpty()) filter.put("status", status)
             if (section == ReadSection.CATALOG && archived) filter.put("deleted", 1)
             if (filter.length() > 0) put("filter", filter.toString())
         }
@@ -125,3 +134,14 @@ internal data class ReadResult(
     val rows: List<ReadRow>, val total: Int = rows.size,
     val cursor: String = "", val hint: String = ""
 )
+
+internal fun searchPattern(text: String): String = buildString {
+    append('%')
+    for (ch in text) {
+        if (ch == '%' || ch == '_' || ch == '\\') append('\\')
+        append(ch)
+    }
+    append('%')
+}
+
+internal fun containsFilter(text: String) = JSONObject().put("-like", searchPattern(text))
