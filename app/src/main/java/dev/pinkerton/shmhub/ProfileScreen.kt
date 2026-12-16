@@ -58,13 +58,24 @@ private fun Amount(label: String, amount: String) {
 
 @Composable
 internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, open: Open) {
+    var editing by remember(id) { mutableStateOf(false) }
+    var saved by remember(id, revision) { mutableIntStateOf(0) }
     var account by remember(id, revision) { mutableStateOf<ProfileAccount?>(null) }
     var json by remember(id) { mutableStateOf(false) }
     fun related(route: String) = open("user:$id>$route")
-    CardData(connection, id, revision, fetch = { it.profile(id) }) { user ->
+    CardData(connection, id, revision, saved, fetch = { it.profile(id) }) { user ->
+        if (editing) ProfileEditor(user,connection,{ editing = false }) {
+            editing = false
+            saved++
+        }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 30.dp)) {
             item {
-                Label("Основная информация")
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { Label("Основная информация") }
+                    TextButton(onClick = { editing = true }, enabled = !connection.busy) { Text("Изменить") }
+                }
+                if (saved > 0) Text("Пользователь успешно сохранен", color = colors.primary,
+                    modifier = Modifier.padding(vertical = 8.dp))
                 Group {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
                         Caption("Полное имя")

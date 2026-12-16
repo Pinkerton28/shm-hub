@@ -119,7 +119,8 @@ private fun masked(value: Any?): Boolean = when (value) {
     else -> value == "Скрыто"
 }
 
-private fun jsonChanges(old: JSONObject, next: JSONObject, labels: MutableList<String>, prefix: String = ""): JSONObject {
+internal fun jsonChanges(old: JSONObject, next: JSONObject, labels: MutableList<String>, prefix: String = "",
+                         removals: MutableSet<String>? = null): JSONObject {
     val result = JSONObject()
     for (key in (old.keys().asSequence() + next.keys().asSequence()).distinct()) {
         val before = old.opt(key)
@@ -128,10 +129,16 @@ private fun jsonChanges(old: JSONObject, next: JSONObject, labels: MutableList<S
         val path = prefix + key
         require(key.isNotBlank() && key != "Скрыто") { "Недопустимый ключ" }
         if (before is JSONObject && after is JSONObject) {
-            val nested = jsonChanges(before, after, labels, "$path.")
+            val nested = jsonChanges(before, after, labels, "$path.", removals)
             if (nested.length() > 0) result.put(key,nested)
         } else {
             require(!masked(before) && !masked(after)) { "Скрытые поля менять через JSON нельзя" }
+            if (!next.has(key) && removals != null) {
+                result.put(key,JSONObject.NULL)
+                labels += path
+                removals += path
+                continue
+            }
             require(next.has(key) && after != JSONObject.NULL) { "Удаление через JSON отключено. Сохраните все исходные поля." }
             require(before !is JSONObject && (after !is JSONObject || after.length() > 0)) {
                 "Нельзя заменить раздел целиком"

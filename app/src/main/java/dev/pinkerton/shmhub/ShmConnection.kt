@@ -352,6 +352,18 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun saveProfile(change: ProfileChange, saved: () -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.saveProfile(change) }
+            users = users?.let { page ->
+                page.copy(rows = page.rows.map { if (it.id == result.id) result else it })
+            }
+            saved()
+        }
+    }
+
     fun saveSettings(change: ConfigChange, saved: () -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)

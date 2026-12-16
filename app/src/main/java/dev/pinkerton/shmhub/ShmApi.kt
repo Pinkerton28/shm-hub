@@ -142,14 +142,39 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         }
     }
 
-    private class ConfigWrite(val method: String, val key: String)
+    private sealed interface Write {
+        val method: String
+    }
+    private class ConfigWrite(override val method: String, val key: String) : Write
+    private class UserWrite(val id: Long) : Write { override val method = "POST" }
+
+    fun profileGroups(): Map<String,String> = request(Endpoint.GROUPS, mapOf("limit" to "0"))
+        .objects("data").filter { it.field("gid").toLongOrNull() != null }
+        .associate { it.field("gid") to joinInfo("#" + it.field("gid"), it.field("name")) }
+
+    fun saveProfile(change: ProfileChange): ShmUser {
+        val row = saveUserProfile(change, { id ->
+            userRow(id) { endpoint, query -> request(endpoint,query) }
+        }) { body ->
+            val bytes = transfer(Endpoint.USERS, emptyMap(), body, update = UserWrite(change.edit.id))
+            val response = JSONObject(bytes.toString(Charsets.UTF_8))
+            if (response.optInt("status",200) >= 400 || !response.isNull("error") && response.optString("error").isNotBlank())
+                fail("SHM отклонил изменение пользователя")
+        }
+        return ShmUser(row.requiredId("user_id"),row.string("full_name").ifBlank { row.string("login") },
+            row.string("balance").toBigDecimalOrNull(),row.field("block").yesNo() == "Да")
+    }
 
     private fun transfer(
         endpoint: Endpoint, query: Map<String, String>, body: JSONObject?,
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
-        update: ConfigWrite? = null
+        update: Write? = null
     ): ByteArray {
-        if (update != null) {
+        if (update is UserWrite) {
+            check(endpoint == Endpoint.USERS && query.isEmpty() && storage == null && consoleEnd == null)
+            check(body != null && body.requiredId("user_id") == update.id && body.length() > 1)
+            check(body.keys().asSequence().all { it in profileColumns || it == "user_id" || it == "settings" })
+        } else if (update is ConfigWrite) {
             check(endpoint == Endpoint.CONFIG && body != null && query.isEmpty() && storage == null && consoleEnd == null)
             check((update.method == "POST" && update.key.matches(Regex("[a-zA-Z0-9_-]{1,128}"))) ||
                 (update.method == "PUT" && update.key.isEmpty()))
@@ -158,7 +183,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         check((endpoint == Endpoint.CONSOLE) == (consoleEnd != null))
         val address = when {
             storage != null -> storageUrl(server, storage)
-            update != null && update.key.isNotEmpty() -> endpointUrl(server, endpoint) + "/" + update.key
+            update is ConfigWrite && update.key.isNotEmpty() -> endpointUrl(server, endpoint) + "/" + update.key
             else -> endpointUrl(server, endpoint, query)
         }
         val conn = URL(address).openConnection() as HttpsURLConnection
@@ -190,6 +215,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = "GET"
 
             val status = conn.responseCode
+            if (update is UserWrite && status == 403) fail("Нет прав на изменение пользователя")
             if (update != null && status == 403) fail("Нет прав на изменение настроек")
             if (update != null && status == 401) throw ConnectionIssue.SignIn()
             if (endpoint == Endpoint.PASSKEY && status in listOf(400, 401, 403)) {

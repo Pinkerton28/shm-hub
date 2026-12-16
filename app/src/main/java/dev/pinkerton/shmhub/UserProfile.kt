@@ -10,7 +10,7 @@ internal class UserProfile(
     val balance: String, val bonus: String, val discount: String,
     val credit: String, val unlimited: String, val automatic: String, val limit: String,
     val accounts: List<ProfileAccount>?, val dates: List<Pair<String, String>>,
-    val settings: String?
+    val settings: String?, val edit: ProfileEdit
 )
 
 private val secretField = Regex(
@@ -48,12 +48,17 @@ private fun JSONObject.detail(key: String) = if (isNull(key)) "" else optString(
 private fun JSONObject.money(key: String) = detail(key).asMoney().ifBlank { "Не указано" }
 private fun JSONObject.flag(key: String) = detail(key).yesNo().ifBlank { "Не указано" }
 
-internal fun loadUserProfile(id: Long, get: (Endpoint, Map<String, String>) -> JSONObject): UserProfile {
+internal fun userRow(id: Long, get: (Endpoint, Map<String, String>) -> JSONObject): JSONObject {
     require(id > 0)
     val owner = JSONObject().put("user_id", id).toString()
-    val row = get(Endpoint.USERS, mapOf("filter" to owner, "limit" to "2"))
+    return get(Endpoint.USERS, mapOf("filter" to owner, "limit" to "2"))
         .objects("data").singleOrNull()?.takeIf { it.detail("user_id").toLongOrNull() == id }
         ?: throw ConnectionIssue.Failure("Пользователь не найден")
+}
+
+internal fun loadUserProfile(id: Long, get: (Endpoint, Map<String, String>) -> JSONObject): UserProfile {
+    val row = userRow(id,get)
+    val owner = JSONObject().put("user_id", id).toString()
     val gid = row.detail("gid").toLongOrNull()
     val group = gid?.let {
         try {
@@ -85,6 +90,6 @@ internal fun loadUserProfile(id: Long, get: (Endpoint, Map<String, String>) -> J
         listOf("Создан" to row.detail("created"), "Последний вход" to row.detail("last_login"),
             "Прогноз оплаты" to settings?.child("forecast")?.detail("last_check_date").orEmpty(),
             "Дата автоплатежа" to auto?.child("last_payment")?.detail("date").orEmpty()),
-        settings?.let { (protect(it) as JSONObject).toString(2) }
+        settings?.let { (protect(it) as JSONObject).toString(2) }, profileEdit(row)
     )
 }
