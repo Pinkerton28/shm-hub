@@ -56,3 +56,29 @@ internal suspend fun selectPasskey(context: Context, options: String): String? {
     return (credential as? PublicKeyCredential)?.authenticationResponseJson
         ?: throw ConnectionIssue.Failure("Менеджер не вернул ключ доступа.")
 }
+
+internal fun registrationOptions(server:HttpUrl,reply:JSONObject):String {
+    val data = reply.firstData() ?: throw ConnectionIssue.Failure("Нет параметров регистрации Passkey")
+    val rp = data.getJSONObject("rp").getString("id")
+    passkeyOptions(server,JSONObject().put("rpId",rp).put("challenge",data.getString("challenge")))
+    return data.toString()
+}
+
+internal suspend fun createPasskey(context:Context,options:String,name:String):JSONObject {
+    if (android.os.Build.VERSION.SDK_INT < 28) throw ConnectionIssue.Failure("Для Passkey нужен Android 9 или новее")
+    val credential = try {
+        CredentialManager.create(context).createCredential(context,
+            androidx.credentials.CreatePublicKeyCredentialRequest(options))
+    } catch (_:androidx.credentials.exceptions.CreateCredentialCancellationException) {
+        throw ConnectionIssue.Failure("Регистрация отменена")
+    } catch (_:androidx.credentials.exceptions.CreateCredentialException) {
+        throw ConnectionIssue.Failure("Регистрация недоступна. Проверьте менеджер паролей и связь домена с SHM Hub.")
+    }
+    val raw = (credential as? androidx.credentials.CreatePublicKeyCredentialResponse)?.registrationResponseJson
+        ?: throw ConnectionIssue.Failure("Менеджер не вернул Passkey")
+    val data = JSONObject(raw)
+    val proof = data.getJSONObject("response")
+    return JSONObject().put("name",name).put("credential_id",data.getString("id")).put("rawId",data.getString("rawId"))
+        .put("response",JSONObject().put("clientDataJSON",proof.getString("clientDataJSON"))
+            .put("attestationObject",proof.getString("attestationObject")))
+}

@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(SettingsTab.GENERAL) }
     var revision by remember { mutableIntStateOf(0) }
+    var operation by remember { mutableStateOf<AdminDialog?>(null) }
     var editor by remember { mutableStateOf<ConfigEdit?>(null) }
     var saved by remember { mutableStateOf("") }
     var picker by remember { mutableStateOf(false) }
@@ -92,7 +93,11 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
                 }
                 key(term) {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 26.dp)) {
-                        if (tab == SettingsTab.BOTS) item { Caption("Статус вебхука по данным SHM") }
+                        if (tab == SettingsTab.BOTS) item {
+                            Caption("Статус вебхука по данным SHM")
+                            TextButton(onClick = { operation = AdminDialog(AdminAction.ADD_BOT) },
+                                enabled = !connection.busy) { Text("Новый Telegram бот") }
+                        }
                         if (tab == SettingsTab.ALL) item { Caption("Показано: ${filtered.size}") }
                         if (filtered.isEmpty()) item { Item("Нет данных") }
                         items(filtered) { section ->
@@ -100,10 +105,18 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
                                 saved = ""
                                 editor = it
                             }
+                            AdminButtons(section,connection.busy) { operation = it }
                         }
                     }
                 }
             }
+        }
+    }
+    operation?.let { dialog ->
+        AdminActionForm(connection,dialog,{ operation = null }) {
+            operation = null
+            saved = it
+            revision++
         }
     }
     editor?.let { form ->

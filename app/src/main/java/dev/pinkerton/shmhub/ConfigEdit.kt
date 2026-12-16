@@ -173,7 +173,7 @@ internal fun configChange(edit: ConfigEdit, values: Map<String,String>): ConfigC
     return ConfigChange(edit,patch,labels)
 }
 
-private fun currentConfig(reply: JSONObject, key: String): JSONObject? {
+internal fun currentConfig(reply: JSONObject, key: String): JSONObject? {
     val rows = reply.optJSONArray("data") ?: throw ConnectionIssue.Failure("Не удалось проверить настройки")
     val matches = rows.objects().filter { it.field("key") == key }
     if (matches.isEmpty()) return null

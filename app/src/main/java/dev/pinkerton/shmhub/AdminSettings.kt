@@ -10,7 +10,7 @@ internal enum class SettingsTab(val title: String) {
 
 internal class Setting(val label: String, val value: String, val template: Boolean = false, val route: String? = null)
 internal class SettingsBlock(val title: String, val items: List<Setting>, val json: String? = null,
-    val editors: List<ConfigEdit> = emptyList())
+    val editors: List<ConfigEdit> = emptyList(),val access:AccessState? = null,val bot:BotInfo? = null)
 
 private fun JSONObject.str(key: String, fallback: String = "") =
     if (isNull(key)) fallback else optString(key).ifBlank { fallback }
@@ -52,6 +52,8 @@ internal fun settingsBlocks(
     val api = config("api")
     val url = safeUrl(api.str("url"))
     val blocks = mutableListOf<SettingsBlock>()
+    var access:AccessState? = null
+    val profiles = mutableMapOf<String,BotInfo>()
     var mailGroups = emptyMap<String,String>()
     fun block(name: String, vararg fields: Pair<String, String>) {
         blocks += SettingsBlock(name, fields.map { Setting(it.first, it.second) })
@@ -129,6 +131,7 @@ internal fun settingsBlocks(
             val otp = status(Endpoint.OTP_STATUS)
             val keys = status(Endpoint.PASSKEYS)
             val password = status(Endpoint.PASSWORD_STATUS)
+            access = accessState(otp,keys,password)
             fun state(value: String?, inverse: Boolean = false) = when (value?.yesNo()) {
                 "Да" -> if (inverse) "Выключен" else "Включен"
                 "Нет" -> if (inverse) "Включен" else "Выключен"
@@ -175,6 +178,7 @@ internal fun settingsBlocks(
         }
         SettingsTab.BOTS -> {
             val telegram = config("telegram")
+            val version = configVersion(telegram)
             for (name in telegram.keys()) {
                 if (name == "webhook_url" || name == "xtr_exchange_rate") continue
                 val bot = telegram.optJSONObject(name) ?: continue
@@ -184,6 +188,9 @@ internal fun settingsBlocks(
                     "Нет" -> "Не установлен"
                     else -> "Нет данных"
                 }
+                profiles[name] = BotInfo(name,version,safeUrl(telegram.str("webhook_url")).ifBlank { url },
+                    bot.str("template_id"),bot.str("chat_id"),state == "Установлен",
+                    (0 until updates.length()).map { updates.optString(it) })
                 blocks += SettingsBlock(name,listOf(
                     Setting("Описание",bot.str("description")), Setting("Шаблон",bot.str("template_id"),template = true),
                     Setting("chat_id",bot.str("chat_id")), Setting("Токен бота",bot.present("token")),
@@ -202,5 +209,5 @@ internal fun settingsBlocks(
         SettingsTab.PAYMENTS -> Unit
     }
     val editors = configEditors(tab,entries,mailGroups)
-    return blocks.map { SettingsBlock(it.title,it.items,it.json,editors[it.title].orEmpty()) }
+    return blocks.map { SettingsBlock(it.title,it.items,it.json,editors[it.title].orEmpty(),access,profiles[it.title]) }
 }

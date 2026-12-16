@@ -61,6 +61,7 @@ internal fun RecordActions(connection: ShmConnection, item: ClientRecord, file: 
 internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolean, creating: Boolean,
                        close: () -> Unit, done: (String) -> Unit, prepare: () -> ReviewedChange,
                        fields: @Composable () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var review by remember { mutableStateOf<ReviewedChange?>(null) }
     var error by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf(false) }
@@ -90,6 +91,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 } else if (!sent && !connection.busy) {
                     sent = true
                     when (change) {
+                        is AdminChange -> connection.updateAdmin(change,{ createPasskey(context,it,change.name) },done)
                         is PeopleChange -> connection.updatePeople(change,done)
                         is TaskChange -> connection.updateTask(change,done)
                         is ServerChange -> connection.updateServer(change,done)
@@ -101,6 +103,17 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 Text(when {
                     review == null -> "Проверить"
                     delete -> "Удалить"
+                    review is AdminChange -> when ((review as AdminChange).action) {
+                        AdminAction.SEND -> "Отправить"
+                        AdminAction.SET_HOOK -> "Установить"
+                        AdminAction.UPDATES -> "Получить"
+                        AdminAction.DISABLE,AdminAction.PASSWORD_OFF -> "Отключить"
+                        AdminAction.ENABLE,AdminAction.PASSWORD_ON -> "Включить"
+                        AdminAction.SETUP -> "Настроить"
+                        AdminAction.REGISTER -> "Добавить"
+                        AdminAction.ADD_BOT -> "Создать"
+                        else -> "Сохранить"
+                    }
                     (review as? TaskChange)?.everyone == true -> "Создать для всех"
                     review is TaskChange && !creating -> when (val action = (review as TaskChange).action) {
                         TaskAction.EDIT,TaskAction.RATE -> "Сохранить"

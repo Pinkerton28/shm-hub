@@ -352,6 +352,18 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun updateAdmin(change:AdminChange,register:suspend (String)->org.json.JSONObject,complete:(String)->Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server),gate,session)
+        perform {
+            val proof = if (change.action == AdminAction.REGISTER)
+                register(withContext(Dispatchers.IO) { api.registerOptions() }) else null
+            val result = withContext(Dispatchers.IO) { api.adminActions().apply(change,proof) }
+            complete(result)
+            timestamp()
+        }
+    }
+
     fun updatePeople(change: PeopleChange, complete: (String) -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)

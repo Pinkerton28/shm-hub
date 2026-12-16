@@ -69,6 +69,10 @@ internal fun SettingsEditor(form: ConfigEdit, connection: ShmConnection, close: 
                     submitted = false
                 }
                 when {
+                    form.key == "telegram" && field.path.endsWith(".template_id") ->
+                        CardData(connection,0,0,fetch = { it.templateNames() }) { names ->
+                            Pick(field.label,value,listOf("") + names,{ it.ifBlank { "Не указан" } },update)
+                        }
                     field.choices.isNotEmpty() -> Pick(field.label,value,field.choices.keys.toList(),
                         { field.choices[it] ?: it },update)
                     field.kind == ConfigKind.FLAG -> Flag(field.label,value=="true") { update(it.toString()) }
@@ -89,6 +93,8 @@ internal fun SettingsEditor(form: ConfigEdit, connection: ShmConnection, close: 
                                 else -> KeyboardType.Text
                             }),
                             visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None)
+                        if (form.key == "telegram" && field.path.endsWith(".secret"))
+                            TextButton(onClick = { update(webhookSecret()) }) { Text("Сгенерировать") }
                         if (field.kind == ConfigKind.LIST) Caption("Значения через запятую")
                         if (field.kind == ConfigKind.JSON) Caption("Скрытые поля остаются без изменений.")
                     }

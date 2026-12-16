@@ -65,6 +65,13 @@ internal enum class Endpoint(val path: String) {
     TEMPLATES("admin/template"),
     CONFIG("admin/config"),
     OTP_STATUS("user/otp"),
+    OTP_SETUP("user/otp/setup"),
+    REGISTER_KEY("user/passkey/register"),
+    BOT_CONFIG("admin/config/telegram"),
+    BOT_SEND("telegram/send_message"),
+    BOT_UPDATES("telegram/get_updates"),
+    BOT_SET("telegram/set_webhook"),
+    BOT_DROP("telegram/delete_webhook"),
     PASSKEYS("user/passkey"),
     PASSWORD_STATUS("user/password-auth"),
     LOGS("admin/logs/api"),
@@ -166,6 +173,23 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
+
+    private class AdminWrite(val change:AdminChange): Write {
+        override val method = change.action.method
+    }
+
+    fun newBotInfo():BotInfo {
+        val config = currentConfig(request(Endpoint.CONFIG,mapOf("limit" to "0")),"telegram")
+        return BotInfo("",config?.let(::configVersion),"","","",false,emptyList())
+    }
+
+    fun registerOptions() = registrationOptions(server,request(Endpoint.REGISTER_KEY))
+
+    fun adminActions() = AdminGateway({ endpoint ->
+        request(endpoint,if (endpoint == Endpoint.CONFIG) mapOf("limit" to "0") else emptyMap())
+    },{ change,body ->
+        JSONObject(transfer(change.endpoint,change.query(),body,update = AdminWrite(change)).toString(Charsets.UTF_8))
+    },::saveSettings)
 
     private class PeopleWrite(val change: PeopleChange,val params: Map<String,String>) : Write {
         override val method = change.method
@@ -301,7 +325,13 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is PeopleWrite) {
+        if (update is AdminWrite) {
+            val change = update.change
+            check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query())
+            check(change.action != AdminAction.ADD_BOT)
+            check((body == null) == (update.method == "DELETE" || change.action in
+                setOf(AdminAction.SETUP,AdminAction.PASSWORD_ON)))
+        } else if (update is PeopleWrite) {
             val change = update.change
             check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == update.params)
             check((body == null) == change.delete)
@@ -388,6 +418,12 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = update?.method ?: "GET"
 
             val status = conn.responseCode
+            if (update is AdminWrite && status in 400..599) {
+                if (status == 401) throw ConnectionIssue.SignIn()
+                if (status == 403) fail("Нет прав на это действие")
+                if (update.change.action == AdminAction.SET_HOOK) fail("Проверьте вебхук. Прежний мог быть удален.")
+                fail("SHM не подтвердил действие (HTTP $status). Обновите раздел.")
+            }
             if ((update is RecordWrite || update is CatalogWrite || update is ServerWrite || update is TaskWrite || update is PeopleWrite) && status in 400..599 && status != 401) {
                 if (status == 403) fail("Нет прав на это действие.")
                 fail("SHM не подтвердил операцию (HTTP $status). Обновите список перед повтором.")
