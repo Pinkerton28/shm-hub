@@ -49,6 +49,10 @@ internal enum class Endpoint(val path: String) {
     QUEUES("admin/spool/queues"),
     JOBS("admin/spool"),
     JOB_STATUSES("admin/spool/statuses"),
+    SSH_TEST("admin/transport/ssh/test"),
+    SSH_INIT("admin/transport/ssh/init"),
+    MAIL_TEST("admin/mail_test.cgi"),
+    GENERATE_KEY("admin/server/identity/generate"),
     CONSOLE("admin/console.cgi"),
     ARCHIVE("admin/spool/history"),
     TEMPLATES("admin/template"),
@@ -93,7 +97,7 @@ private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
 
 internal fun endpointUrl(server: HttpUrl, endpoint: Endpoint, query: Map<String, String> = emptyMap()): String {
     val suffix = query.entries.joinToString("&") { encode(it.key) + "=" + encode(it.value) }
-    val prefix = if (endpoint == Endpoint.CONSOLE) "shm" else "shm/v1"
+    val prefix = if (endpoint == Endpoint.CONSOLE || endpoint == Endpoint.MAIL_TEST) "shm" else "shm/v1"
     return "${server.origin()}/$prefix/${endpoint.path}" + if (suffix.isBlank()) "" else "?$suffix"
 }
 
@@ -155,6 +159,28 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
+
+    private class ServerWrite(val change: ServerChange) : Write {
+        override val method = change.action.method
+    }
+
+    fun serverKeys() = request(Endpoint.IDENTITIES,mapOf("limit" to "0")).objects("data")
+        .associate { it.getLong("id") to it.field("name") }
+
+    fun generateIdentity(): IdentityPair {
+        val reply = request(Endpoint.GENERATE_KEY)
+        val pair = reply.optJSONArray("data")?.optJSONObject(0) ?: reply.optJSONObject("data")
+            ?: fail("SHM не вернул ключи")
+        val privatePart = pair.optString("private_key","")
+        val publicPart = pair.optString("public_key","")
+        if (privatePart.isBlank() || publicPart.isBlank() || publicPart.contains("PRIVATE KEY",true))
+            fail("Проверьте ответ генератора ключей")
+        return IdentityPair(privatePart,publicPart)
+    }
+
+    fun servers() = ServerGateway({ endpoint,params -> request(endpoint,params) }) { change,body ->
+        JSONObject(transfer(change.endpoint,change.query,body,update = ServerWrite(change)).toString(Charsets.UTF_8))
+    }
 
     private class CatalogWrite(val change: CatalogChange) : Write {
         override val method = change.action.method
@@ -249,7 +275,12 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is CatalogWrite) {
+        if (update is ServerWrite) {
+            val change = update.change
+            check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query)
+            check((body == null) == (change.action == ServerAction.DELETE))
+            if (update.method == "POST") check(body?.getLong(change.kind.key) == change.source?.target?.id)
+        } else if (update is CatalogWrite) {
             val change = update.change
             check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query)
             check((body == null) == (update.method == "DELETE"))
@@ -316,7 +347,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = update?.method ?: "GET"
 
             val status = conn.responseCode
-            if ((update is RecordWrite || update is CatalogWrite) && status in 400..599 && status != 401) {
+            if ((update is RecordWrite || update is CatalogWrite || update is ServerWrite) && status in 400..599 && status != 401) {
                 if (status == 403) fail("Нет прав на это действие.")
                 fail("SHM не подтвердил операцию (HTTP $status). Обновите список перед повтором.")
             }

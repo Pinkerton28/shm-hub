@@ -17,9 +17,33 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun ServerScreen(connection: ShmConnection, target: ServerTarget, revision: Int, open: Open) {
     var viewer by remember(target, revision) { mutableStateOf("") }
-    CardData(connection, target.id, revision, fetch = { it.serverDetails(target) }) { detail ->
+    var saved by remember(target) { mutableIntStateOf(0) }
+    var removed by remember(target) { mutableStateOf(false) }
+    var notice by remember(target) { mutableStateOf("") }
+    if (removed) {
+        Column(Modifier.padding(16.dp)) {
+            Text(notice)
+            TextButton(onClick = { open(target.kind.section.route) }) { Text(target.kind.section.title) }
+        }
+        return
+    }
+    CardData(connection, target.id, revision, saved, fetch = { it.serverDetails(target) }) { detail ->
+        var action by remember(detail) { mutableStateOf<ServerAction?>(null) }
+        val source = detail.source
+        if (source != null) action?.let { selected ->
+            ServerForm(connection,target.kind,source,selected,{ action = null }) { message,id ->
+                action = null
+                notice = message
+                when (selected) {
+                    ServerAction.DELETE -> removed = true
+                    ServerAction.COPY -> open(ServerTarget(target.kind,requireNotNull(id)).route)
+                    else -> saved++
+                }
+            }
+        }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 30.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (notice.isNotBlank()) item { Text(notice,color = colors.primary) }
             item {
                 Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(19.dp), color = colors.surfaceVariant) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -38,6 +62,13 @@ internal fun ServerScreen(connection: ShmConnection, target: ServerTarget, revis
                         if (field.text.length > 30) Item(field.label, field.text)
                         else FieldRow(field.label, field.text)
                     }
+                }
+            }
+            if (source != null) item {
+                Group {
+                    Item("Изменить") { action = ServerAction.EDIT }
+                    if (target.kind == ServerKind.SERVER) Item("Дублировать") { action = ServerAction.COPY }
+                    Item("Удалить",error = true) { action = ServerAction.DELETE }
                 }
             }
             if (target.kind == ServerKind.KEY) item { PublicIdentity(detail) }

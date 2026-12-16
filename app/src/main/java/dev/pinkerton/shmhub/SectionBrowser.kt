@@ -85,6 +85,7 @@ internal fun SectionBrowser(
     val current = navigation.current
     val query = current.query
     val section = query.section
+    var newServer by remember(current) { mutableStateOf<ServerKind?>(null) }
     var newCatalog by remember(current) { mutableStateOf<CardKind?>(null) }
     var creating by remember(current) { mutableStateOf(false) }
     var notice by remember(current) { mutableStateOf("") }
@@ -175,6 +176,9 @@ internal fun SectionBrowser(
                     HubTab(query.months == months, { load(query.copy(months = months)) }, { Text(label) })
                 }
             }
+        }
+        ServerKind.entries.find { it.section == section }?.let { kind ->
+            TextButton(onClick = { newServer = kind },enabled = !connection.busy) { Text(kind.createTitle) }
         }
         if (section == ReadSection.EVENTS || section == ReadSection.CATALOG && !query.archived) {
             val event = section == ReadSection.EVENTS
@@ -303,6 +307,12 @@ internal fun SectionBrowser(
         current.record = null
         notice = message
         reload++
+    }
+    newServer?.let { kind ->
+        ServerForm(connection,kind,null,ServerAction.CREATE,{ newServer = null }) { message,_ ->
+            newServer = null
+            changed(message)
+        }
     }
     newCatalog?.let { kind ->
         LiveCatalogForm(connection,kind,null,CatalogAction.CREATE,{ newCatalog = null }) {

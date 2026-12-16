@@ -55,7 +55,13 @@ class ShmApiTest {
         assertFalse(url.contains("&"))
         assertFalse(url.contains("#"))
         assertTrue(url.contains("%2B"))
-        val publicAndBase = setOf("system/admin/auth", "user/auth", "user/auth/passkey", "admin/user", "admin/user/search",
+        assertEquals("$adminOrigin/shm/admin/mail_test.cgi",endpointUrl(admin,Endpoint.MAIL_TEST))
+        assertEquals("$adminOrigin/shm/v1/admin/transport/ssh/test",endpointUrl(admin,Endpoint.SSH_TEST))
+        assertEquals("$adminOrigin/shm/v1/admin/transport/ssh/init",endpointUrl(admin,Endpoint.SSH_INIT))
+        assertEquals("$adminOrigin/shm/v1/admin/server/identity/generate",endpointUrl(admin,Endpoint.GENERATE_KEY))
+        val publicAndBase = setOf("admin/mail_test.cgi","admin/transport/ssh/test",
+            "admin/transport/ssh/init","admin/server/identity/generate",
+            "system/admin/auth", "user/auth", "user/auth/passkey", "admin/user", "admin/user/search",
             "admin/user/pay", "admin/user/service/statuses", "admin/cloud/template/import", "admin/user/service/spool", "admin/service/children",
             "admin/spool/statuses", "admin/console.cgi", "system/locations", "admin/system/locations",
             "user/otp", "user/passkey", "user/password-auth", "admin/user/payment",

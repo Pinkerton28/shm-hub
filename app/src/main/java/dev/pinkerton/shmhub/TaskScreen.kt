@@ -101,7 +101,7 @@ internal fun TaskScreen(connection: ShmConnection, target: TaskTarget, revision:
 }
 
 @Composable
-private fun TaskConsole(connection: ShmConnection, pipeline: Long, close: () -> Unit) {
+internal fun TaskConsole(connection: ShmConnection, pipeline: Long, close: () -> Unit) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var attempt by remember { mutableIntStateOf(0) }
     var error by remember { mutableStateOf<String?>(null) }

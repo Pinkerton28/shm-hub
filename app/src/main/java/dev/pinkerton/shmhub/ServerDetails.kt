@@ -39,7 +39,7 @@ internal fun serverState(enabled: String) = when (enabled) {
 internal class ServerDetails(
     val name: String, val fields: List<CardLine>, val links: List<CardLine>,
     val settings: String? = null, val template: String = "", val command: String = "",
-    val publicKey: String = "", val fingerprint: String = ""
+    val publicKey: String = "", val fingerprint: String = "", val source: ServerSource? = null
 )
 
 private fun JSONObject.stringValue(key: String) = if (isNull(key)) "" else optString(key)
@@ -67,6 +67,7 @@ internal fun loadServerDetails(
 
     val (kind, id) = target
     val row = find(kind, id) ?: throw ConnectionIssue.Failure("Запись не найдена")
+    val source = ServerSource(target,row)
     val name = row.stringValue("name").ifBlank { target.title }
     val fields = mutableListOf<CardLine>()
     val links = mutableListOf<CardLine>()
@@ -81,12 +82,12 @@ internal fun loadServerDetails(
             field("Транспорт", transport)
             link("Сервера", "", "group:$id>${ReadSection.SERVERS.route}")
             link("События услуг", "", "group:$id>$eventsPage")
-            return ServerDetails(name, fields, links)
+            return ServerDetails(name, fields, links, source = source)
         }
         ServerKind.KEY -> {
             val publicKey = row.stringValue("public_key").takeUnless { it.contains("PRIVATE KEY", true) }.orEmpty()
             link("Сервера", "", "identity:$id>${ReadSection.SERVERS.route}")
-            return ServerDetails(name, fields, links, publicKey = publicKey, fingerprint = row.stringValue("fingerprint"))
+            return ServerDetails(name, fields, links, source = source, publicKey = publicKey, fingerprint = row.stringValue("fingerprint"))
         }
         ServerKind.SERVER -> {
             val settings = row.parsedSettings()
@@ -120,7 +121,7 @@ internal fun loadServerDetails(
                 command.isNotBlank() -> ActionMode.COMMAND.label
                 else -> "Нет данных"
             })
-            return ServerDetails(name, fields, links, row.maskedSettings(), template, command)
+            return ServerDetails(name, fields, links, row.maskedSettings(), template, command, source = source)
         }
     }
 }

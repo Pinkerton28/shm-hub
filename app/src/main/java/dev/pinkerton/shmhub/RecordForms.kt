@@ -90,6 +90,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 } else if (!sent && !connection.busy) {
                     sent = true
                     when (change) {
+                        is ServerChange -> connection.updateServer(change,done)
                         is RecordChange -> connection.updateRecord(change,done)
                         is CatalogChange -> connection.updateCatalog(change,done)
                     }
@@ -98,6 +99,9 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 Text(when {
                     review == null -> "Проверить"
                     delete -> "Удалить"
+                    (review as? ServerChange)?.action == ServerAction.INIT -> "Выполнить"
+                    (review as? ServerChange)?.action == ServerAction.MAIL -> "Отправить"
+                    (review as? ServerChange)?.action == ServerAction.SSH -> "TEST SSH"
                     (review as? CatalogChange)?.action == CatalogAction.RESTORE -> "Восстановить"
                     creating -> "Создать"
                     else -> "Сохранить"
@@ -121,10 +125,10 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
 }
 
 @Composable
-internal fun ContentField(label: String, text: String, json: Boolean, change: (String) -> Unit) {
+internal fun ContentField(label: String, text: String, json: Boolean, editorText: String = text, change: (String) -> Unit) {
     var editing by remember { mutableStateOf(false) }
     Group { Item(label,text.take(140).ifBlank { "Ввести данные" }) { editing = true } }
-    if (editing) RecordEditor(label,text,json,{ editing = false }) {
+    if (editing) RecordEditor(label,editorText,json,{ editing = false }) {
         change(it)
         editing = false
     }
