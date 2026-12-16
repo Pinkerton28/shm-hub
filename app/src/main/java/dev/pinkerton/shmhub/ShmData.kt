@@ -69,11 +69,11 @@ internal fun HubMenu(open: Open, host: String?, connect: () -> Unit, exit: () ->
 @Composable
 internal fun ShmData(
     connection: ShmConnection, route: String, open: Open,
-    searchRequested: Boolean, owner: Long?, revision: Int, navigation: SectionNavigation?, onFocused: () -> Unit
+    searchRequested: Boolean, owner: Long?, revision: Int, navigation: SectionNavigation?, deleted: () -> Unit, onFocused: () -> Unit
 ) {
     if (route.startsWith("user:")) {
         val id = route.substringAfter(':').toLongOrNull() ?: return
-        ProfileScreen(connection, id, revision, open)
+        ProfileScreen(connection, id, revision, open, deleted)
         return
     }
     val remote = remoteSection(route)

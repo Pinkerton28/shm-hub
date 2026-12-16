@@ -352,6 +352,42 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun profileAction(command: ProfileCommand, complete: (ProfileResult) -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.executeProfile(command) }
+            if (command.action == ProfileAction.DELETE) {
+                users = users?.let { page ->
+                    val rows = page.rows.filterNot { it.id == command.id }
+                    Batch(rows, page.total - (page.rows.size - rows.size))
+                }
+                recent = recent.filterNot { it.user == command.id }
+                payments = payments?.let { page ->
+                    val rows = page.rows.filterNot { it.user == command.id }
+                    Batch(rows, page.total - (page.rows.size - rows.size))
+                }
+            }
+            complete(result)
+            if (command.action in listOf(ProfileAction.PAY, ProfileAction.BONUS, ProfileAction.DELETE)) {
+                if (command.action == ProfileAction.DELETE) userOffset = 0
+                val search = userSearch.trim().removePrefix("#")
+                users = withContext(Dispatchers.IO) { api.users(search, userOffset) }
+                if (command.action != ProfileAction.BONUS) {
+                    val first = withContext(Dispatchers.IO) { api.payments() }
+                    recent = first.rows.take(3)
+                    if (command.action == ProfileAction.DELETE) payOffset = 0
+                    payments = if (paySearch.isBlank() && payOffset == 0) first else
+                        withContext(Dispatchers.IO) { api.payments(paySearch, byUser, payOffset) }
+                    val count = if (search.isEmpty()) requireNotNull(users).total else
+                        withContext(Dispatchers.IO) { api.users().total }
+                    overview = withContext(Dispatchers.IO) { api.overview(count) }
+                    timestamp()
+                }
+            }
+        }
+    }
+
     fun saveProfile(change: ProfileChange, saved: () -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)

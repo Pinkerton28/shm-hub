@@ -57,7 +57,11 @@ private fun Amount(label: String, amount: String) {
 }
 
 @Composable
-internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, open: Open) {
+internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, open: Open, deleted: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var notice by remember(id, revision) { mutableStateOf("") }
+    var action by remember(id) { mutableStateOf<ProfileAction?>(null) }
+    var cabinet by remember(id) { mutableStateOf<Pair<CabinetAddress,String>?>(null) }
     var editing by remember(id) { mutableStateOf(false) }
     var saved by remember(id, revision) { mutableIntStateOf(0) }
     var account by remember(id, revision) { mutableStateOf<ProfileAccount?>(null) }
@@ -66,7 +70,27 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
     CardData(connection, id, revision, saved, fetch = { it.profile(id) }) { user ->
         if (editing) ProfileEditor(user,connection,{ editing = false }) {
             editing = false
+            notice = "Пользователь успешно сохранен"
             saved++
+        }
+        action?.let { kind ->
+            UserActionForm(connection, user, kind, { action = null }) { result, address ->
+                action = null
+                when {
+                    kind == ProfileAction.DELETE -> {
+                        android.widget.Toast.makeText(context, result.message, android.widget.Toast.LENGTH_SHORT).show()
+                        deleted()
+                    }
+                    address != null && result.cabinetLink != null -> cabinet = address to result.cabinetLink
+                    else -> {
+                        notice = result.message
+                        saved++
+                    }
+                }
+            }
+        }
+        cabinet?.let { (address,link) ->
+            ClientCabinet(id, address, link) { cabinet = null }
         }
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 30.dp)) {
             item {
@@ -74,7 +98,7 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
                     Box(Modifier.weight(1f)) { Label("Основная информация") }
                     TextButton(onClick = { editing = true }, enabled = !connection.busy) { Text("Изменить") }
                 }
-                if (saved > 0) Text("Пользователь успешно сохранен", color = colors.primary,
+                if (notice.isNotBlank()) Text(notice, color = colors.primary,
                     modifier = Modifier.padding(vertical = 8.dp))
                 Group {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -101,12 +125,24 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
                 }
             }
             item {
+                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (kind in listOf(ProfileAction.CABINET,ProfileAction.PASSWORD)) {
+                        HubAction({ action = kind },Modifier.weight(1f),secondary = true,enabled = !connection.busy) {
+                            Text(kind.confirm)
+                        }
+                    }
+                }
+            }
+            item {
                 Label("Финансы")
                 Group {
                     Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f)) { Amount("Баланс", user.balance) }
                         Column(Modifier.weight(1f)) { Amount("Бонусы", user.bonus) }
                     }
+                    HorizontalDivider(color = colors.surfaceVariant)
+                    Item("Начислить платеж", icon = pageIcon(payPage)) { action = ProfileAction.PAY }
+                    Item("Начислить бонус", icon = pageIcon(ReadSection.BONUSES.route)) { action = ProfileAction.BONUS }
                     HorizontalDivider(color = colors.surfaceVariant)
                     FieldRow("Скидка %", user.discount)
                     FieldRow("Кредит", user.credit)
@@ -142,6 +178,10 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
                         Item(route.substringAfterLast('/'), icon = pageIcon(route)) { related(route) }
                     }
                 }
+            }
+            if (user.id != 1L && user.groupId != 1L) item {
+                HubAction({ action = ProfileAction.DELETE }, Modifier.fillMaxWidth().padding(top = 22.dp),
+                    danger = true, enabled = !connection.busy) { Text("Удалить") }
             }
         }
         account?.let { selected ->

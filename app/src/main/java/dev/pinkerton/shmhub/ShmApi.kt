@@ -18,6 +18,10 @@ internal enum class Endpoint(val path: String) {
     LOGIN("user/auth"),
     PASSKEY("user/auth/passkey"),
     USERS("admin/user"),
+    MANUAL_PAYMENT("admin/user/payment"),
+    USER_PASSWORD("admin/user/passwd"),
+    USER_SESSION("admin/user/session"),
+    CLIENT_CONFIG("admin/config/cli"),
     SEARCH("admin/user/search"),
     PAYMENTS("admin/user/pay"),
     STATUSES("admin/user/service/statuses"),
@@ -148,6 +152,36 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
 
+    private class ActionWrite(val command: ProfileCommand) : Write {
+        override val method = command.action.method
+    }
+
+    fun cabinetAddress() = CabinetAddress.from(request(Endpoint.CLIENT_CONFIG))
+
+    fun executeProfile(command: ProfileCommand): ProfileResult {
+        val action = command.action
+        val body = command.payload()
+        val current = userRow(command.id) { endpoint, params -> request(endpoint,params) }
+        command.validate(current)
+        if (action == ProfileAction.CABINET && command.cabinet?.base != cabinetAddress().base)
+            fail("Адрес кабинета изменился. Откройте подтверждение заново.")
+        command.claim()
+        try {
+            val reply = transfer(action.endpoint,command.query(),body,update = ActionWrite(command))
+            val confirmed = confirmProfileResult(command,JSONObject(reply.toString(Charsets.UTF_8)))
+            if (action == ProfileAction.DELETE) {
+                val rows = request(Endpoint.USERS, mapOf("filter" to JSONObject().put("user_id",command.id).toString(),
+                    "limit" to "2")).optJSONArray("data")
+                if (rows == null || rows.length() != 0) fail("Удаление не подтверждено. Проверьте список пользователей.")
+            }
+            return confirmed
+        } catch (e: ConnectionIssue) {
+            throw e
+        } catch (_: Exception) {
+            fail("Нет подтверждения от SHM. Проверьте результат перед повтором.")
+        }
+    }
+
     fun profileGroups(): Map<String,String> = request(Endpoint.GROUPS, mapOf("limit" to "0"))
         .objects("data").filter { it.field("gid").toLongOrNull() != null }
         .associate { it.field("gid") to joinInfo("#" + it.field("gid"), it.field("name")) }
@@ -170,7 +204,12 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is UserWrite) {
+        if (update is ActionWrite) {
+            val cmd = update.command
+            check(storage == null && consoleEnd == null && endpoint == cmd.action.endpoint && query == cmd.query())
+            check(if (cmd.action == ProfileAction.DELETE) body == null && cmd.id > 1
+                else body != null && body.requiredId("user_id") == cmd.id)
+        } else if (update is UserWrite) {
             check(endpoint == Endpoint.USERS && query.isEmpty() && storage == null && consoleEnd == null)
             check(body != null && body.requiredId("user_id") == update.id && body.length() > 1)
             check(body.keys().asSequence().all { it in profileColumns || it == "user_id" || it == "settings" })
@@ -212,9 +251,24 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                     conn.setRequestProperty("Content-Type", "application/json")
                     conn.outputStream.use { it.write(bytes) }
                 } finally { bytes.fill(0) }
-            } else conn.requestMethod = "GET"
+            } else conn.requestMethod = update?.method ?: "GET"
 
             val status = conn.responseCode
+            if (update is ActionWrite && status in 400..599 && status != 401) {
+                if (status == 403) fail("Недостаточно прав для этой операции.")
+                if (update.command.action == ProfileAction.DELETE && status == 400) {
+                    val reason = conn.errorStream?.bufferedReader()?.use { reader ->
+                        val buffer = CharArray(2048)
+                        String(buffer, 0, reader.read(buffer).coerceAtLeast(0))
+                    }.orEmpty()
+                    when {
+                        "delete admin" in reason -> fail("Нельзя удалить администратора.")
+                        "non-zero balance" in reason -> fail("Для обычного удаления нужен нулевой баланс.")
+                        "user with services" in reason -> fail("У пользователя есть услуги. Обычное удаление недоступно.")
+                    }
+                }
+                fail("SHM не подтвердил операцию (HTTP $status). Проверьте результат перед повтором.")
+            }
             if (update is UserWrite && status == 403) fail("Нет прав на изменение пользователя")
             if (update != null && status == 403) fail("Нет прав на изменение настроек")
             if (update != null && status == 401) throw ConnectionIssue.SignIn()

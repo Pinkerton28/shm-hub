@@ -58,7 +58,8 @@ class ShmApiTest {
         val publicAndBase = setOf("system/admin/auth", "user/auth", "user/auth/passkey", "admin/user", "admin/user/search",
             "admin/user/pay", "admin/user/service/statuses", "admin/cloud/template/import", "admin/user/service/spool", "admin/service/children",
             "admin/spool/statuses", "admin/console.cgi", "system/locations", "admin/system/locations",
-            "user/otp", "user/passkey", "user/password-auth")
+            "user/otp", "user/passkey", "user/password-auth", "admin/user/payment",
+            "admin/user/passwd", "admin/user/session", "admin/config/cli")
         assertEquals(publicAndBase + ReadSection.entries.map { it.endpoint.path },
             Endpoint.entries.map { it.path }.toSet())
     }

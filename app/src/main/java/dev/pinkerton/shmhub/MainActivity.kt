@@ -238,7 +238,8 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                                 SectionNavigation(query)
                             }
                         }
-                        ShmData(connection, page, open, searchRequested, owner, revision, navigation) { searchRequested = false }
+                        ShmData(connection, page, open, searchRequested, owner, revision, navigation,
+                            deleted = { history = "$homePage|$profilesPage" }) { searchRequested = false }
                     }
                 } else Pages(page, open, searchRequested) { searchRequested = false }
             }
