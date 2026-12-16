@@ -4,6 +4,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -51,9 +54,13 @@ private fun SectionTabs(root: ReadSection, section: ReadSection, open: Open, rep
     Row(Modifier.horizontalScroll(scroll)) {
         if (localTabs.isNotEmpty()) {
             localTabs.forEach { item ->
-                HubTab(item == section, { replace(ReadQuery(item)) }, {
-                    Text(if (item == ReadSection.TEMPLATES) "Локальные" else item.title)
-                })
+                val requester = remember(item) { BringIntoViewRequester() }
+                if (item == section) LaunchedEffect(item) { requester.bringIntoView() }
+                Box(Modifier.bringIntoViewRequester(requester)) {
+                    HubTab(item == section, { replace(ReadQuery(item)) }, {
+                        Text(if (item == ReadSection.TEMPLATES) "Локальные" else item.title)
+                    })
+                }
             }
         } else if (group != null) {
             group.children.forEach { name ->
@@ -70,13 +77,17 @@ internal fun SectionBrowser(
     searchRequested: Boolean, onFocused: () -> Unit
 ) {
     val requested = connection.requestedSection?.takeIf { it.section == root }
-    var query by remember(root) { mutableStateOf(requested ?: ReadQuery(root)) }
-    val stack = remember(root) { mutableStateListOf<ReadQuery>() }
+    val navigation = remember(root) {
+        if (root == ReadSection.TEMPLATES) connection.library else SectionNavigation(requested ?: ReadQuery(root))
+    }
+    val stack = navigation.stack
+    val current = navigation.current
+    val query = current.query
     val section = query.section
     var reload by remember { mutableIntStateOf(0) }
     var result by remember(query, reload) { mutableStateOf<ReadResult?>(null) }
     var selected by remember(query, reload) { mutableStateOf<ReadRow?>(null) }
-    var term by remember(query) { mutableStateOf(if (section.paged) query.value else "") }
+    val term = current.term
     var field by remember(query) { mutableStateOf(query.field) }
     var category by remember(query) { mutableStateOf("") }
     var choosing by remember { mutableStateOf(false) }
@@ -86,19 +97,17 @@ internal fun SectionBrowser(
     val keyboard = LocalSoftwareKeyboardController.current
     fun load(target: ReadQuery, nested: Boolean = false) {
         focus.clearFocus()
-        if (nested && query != target) stack += query
-        if (!nested && query.section != target.section) stack.clear()
-        if (target == query) reload++ else query = target
+        if (target == query) reload++ else navigation.open(target, nested)
         selected = null
     }
     fun previous() {
         focus.clearFocus()
-        query = stack.removeAt(stack.lastIndex)
+        navigation.back()
     }
     BackHandler(stack.isNotEmpty() && selected == null, ::previous)
     LaunchedEffect(requested) {
         if (requested != null) {
-            query = requested
+            navigation.open(requested, false)
             connection.acceptRequest()
         }
     }
@@ -107,7 +116,7 @@ internal fun SectionBrowser(
         val destination = query
         val attempt = reload
         connection.loadSection(destination) { data ->
-            if (destination == query && attempt == reload) result = data
+            if (navigation.current === current && attempt == reload) result = data
         }
         snapshotFlow { connection.busy }.first { !it }
         loading = false
@@ -123,18 +132,17 @@ internal fun SectionBrowser(
     val data = result
     val categories = data?.rows.orEmpty().map { it.filter }.filter(String::isNotBlank).distinct()
     val shown = data?.rows.orEmpty().filter {
-        (category.isBlank() || category == it.filter) && (section.paged ||
-            listOf(it.title, it.note, it.value).any { value -> value.contains(term.trim(), true) })
+        (category.isBlank() || category == it.filter) && it.matchesSearch(section, term)
     }
     val numeric = section.paged && section.numeric(field)
     fun search() {
-        if (section.paged) load(query.copy(field = field, value = term.trim(), offset = 0)) else focus.clearFocus()
+        if (section.paged) load(query.copy(field = field, value = current.term.trim(), offset = 0)) else focus.clearFocus()
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (stack.isNotEmpty()) {
             TextButton(onClick = ::previous) {
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null)
-                Text(stack.last().section.title)
+                Text(stack.last().query.section.title)
             }
             Text(section.title, style = MaterialTheme.typography.titleLarge)
         } else SectionTabs(root, section, open) { load(it) }
@@ -156,7 +164,7 @@ internal fun SectionBrowser(
             Row(Modifier.horizontalScroll(rememberScrollState())) {
                 section.filters.forEach { (key, title) ->
                     HubTab(field == key, {
-                        if (section.numeric(key) && term.any { !it.isDigit() }) term = ""
+                        if (section.numeric(key) && term.any { !it.isDigit() }) current.changeTerm("")
                         field = key
                         search()
                     }, { Text(title) })
@@ -168,12 +176,12 @@ internal fun SectionBrowser(
                 HubField(term, { input ->
                     val value = if (numeric) input.trim().removePrefix("#") else input
                     if (value.length <= 128 && (!numeric || value.isEmpty() || value.toLongOrNull() != null &&
-                            value.all { it in '0'..'9' })) term = value
+                            value.all { it in '0'..'9' })) current.changeTerm(value)
                 }, modifier = Modifier.focusRequester(requester),
                     placeholder = { Text(section.filters[field] ?: "Фильтр...") },
                     leadingIcon = { IconButton(onClick = ::search) { Icon(Icons.Default.Search, "Искать") } },
                     trailingIcon = if (term.isEmpty()) null else {
-                        { IconButton(onClick = { term = ""; search() }) { Icon(Icons.Default.Close, "Очистить") } }
+                        { IconButton(onClick = { current.changeTerm(""); search() }) { Icon(Icons.Default.Close, "Очистить") } }
                     }, keyboardOptions = KeyboardOptions(
                         keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
                         imeAction = ImeAction.Search, autoCorrectEnabled = false
@@ -215,7 +223,8 @@ internal fun SectionBrowser(
                 { it.ifBlank { "Все" } }, { choosing = false }) { category = it }
             key(query, category, if (section.paged) "" else term) {
                 Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
-                    LazyColumn {
+                    LazyColumn(state = if (section in cloudLibrary || section == ReadSection.VERSIONS)
+                        current.position else androidx.compose.foundation.lazy.rememberLazyListState()) {
                         if (shown.isEmpty()) item { Item("Нет данных") }
                         itemsIndexed(shown) { _, row ->
                             Item(row.title, row.note, row.value.take(18), error = row.problem) {
@@ -265,5 +274,55 @@ internal fun SectionBrowser(
         if (viewing && row.source != null) {
             SourceViewer(row.title, row.source, connection) { viewing = false }
         }
+    }
+}
+
+internal fun ReadRow.matchesSearch(section: ReadSection, text: String): Boolean {
+    val term = text.trim()
+    if (section.paged || term.isEmpty()) return true
+    if (title.contains(term, ignoreCase = true)) return true
+    return section != ReadSection.TEMPLATES &&
+        (note.contains(term, ignoreCase = true) || value.contains(term, ignoreCase = true))
+}
+
+internal class SectionLocation(val query: ReadQuery) {
+    var position by mutableStateOf(LazyListState())
+        private set
+    var term by mutableStateOf(if (query.section.paged || query.section == ReadSection.TEMPLATES) query.value else "")
+        private set
+
+    fun changeTerm(value: String) {
+        if (term != value && !query.section.paged) position = LazyListState()
+        term = value
+    }
+}
+
+// Сохраняем только навигацию. Данные и исходники заново запрашиваются у текущей панели.
+internal class SectionNavigation(private val initial: ReadQuery) {
+    val stack = mutableStateListOf<SectionLocation>()
+    private val tabs = mutableMapOf<ReadSection, SectionLocation>()
+    var current by mutableStateOf(SectionLocation(initial))
+        private set
+
+    fun open(target: ReadQuery, nested: Boolean) {
+        if (target == current.query) return
+        if (nested) stack += current
+        else if (target.section != current.query.section) stack.clear()
+        if (initial.section == ReadSection.TEMPLATES && !nested && target.section in cloudLibrary) {
+            tabs[current.query.section] = current
+            current = tabs[target.section] ?: SectionLocation(target)
+        } else current = SectionLocation(target)
+    }
+
+    fun back(): Boolean {
+        if (stack.isEmpty()) return false
+        current = stack.removeAt(stack.lastIndex)
+        return true
+    }
+
+    fun reset() {
+        stack.clear()
+        tabs.clear()
+        current = SectionLocation(initial)
     }
 }

@@ -122,7 +122,9 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
         topBar = {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp).height(62.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                if (hasBack) IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+                if (hasBack) IconButton(onClick = {
+                    if (page != libraryPage || connection?.library?.back() != true) back()
+                }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
                 else Box(Modifier.padding(horizontal = 6.dp)) { Brand() }
                 Text(title, Modifier.padding(start = 5.dp).weight(1f), fontSize = 21.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

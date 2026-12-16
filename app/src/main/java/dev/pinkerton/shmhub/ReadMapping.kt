@@ -46,7 +46,7 @@ internal fun readResponse(query: ReadQuery, reply: JSONObject): ReadResult {
     val obj = reply.optJSONObject("data") ?: array?.optJSONObject(0) ?: reply
     if (section == ReadSection.ANALYTICS) return analyticsRows(obj)
     if (section == ReadSection.TOPOLOGY) return topologyRows(obj)
-    if (!section.paged) return cloudRows(query, obj, array)
+    if (!section.paged && section != ReadSection.TEMPLATES) return cloudRows(query, obj, array)
     val raw = array ?: throw ConnectionIssue.Failure("SHM не вернул список")
     val rows = raw.objects().map { sectionRow(section, it) }
     return ReadResult(rows, reply.optInt("items", query.offset + rows.size))

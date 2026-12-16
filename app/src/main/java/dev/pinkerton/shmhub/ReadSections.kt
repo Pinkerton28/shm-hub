@@ -27,7 +27,7 @@ internal enum class ReadSection(
     QUEUES("Задачи/Очереди", Endpoint.QUEUES, mapOf("id" to "ID", "name" to "Название")),
     JOBS("Задачи/Текущие задачи", Endpoint.JOBS, taskFields()),
     ARCHIVE("Задачи/Архив задач", Endpoint.ARCHIVE, taskFields()),
-    TEMPLATES(libraryPage, Endpoint.TEMPLATES, mapOf("id" to "ID шаблона")),
+    TEMPLATES(libraryPage, Endpoint.TEMPLATES, mapOf("id" to "Название шаблона"), paged = false),
     CONFIG("Настройки/Конфигурация", Endpoint.CONFIG, mapOf("key" to "Ключ")),
     LOGS("Настройки/Логи API", Endpoint.LOGS, mapOf("user_id" to "Пользователь", "response_code" to "Код", "method" to "Метод")),
     TOPOLOGY("Топология", Endpoint.TOPOLOGY, paged = false),
@@ -84,6 +84,10 @@ internal data class ReadQuery(
             if (filter.length() > 0) put("filter", filter.toString())
         }
         when (section) {
+            ReadSection.TEMPLATES -> {
+                require(field == "id" && offset == 0)
+                put("limit", "0")
+            }
             ReadSection.ANALYTICS -> {
                 require(months in listOf(-1, 1, 3, 6, 12))
                 put("months", months.toString())

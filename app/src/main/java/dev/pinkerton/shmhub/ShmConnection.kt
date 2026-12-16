@@ -15,6 +15,7 @@ internal enum class ReadPage(val title: String) {
 
 internal class ShmConnection(application: Application) : AndroidViewModel(application) {
     private val store = SessionStore(application)
+    internal val library = SectionNavigation(ReadQuery(ReadSection.TEMPLATES))
     private var gateExpires = 0L
     var keepSession by mutableStateOf(false)
         private set
@@ -144,6 +145,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     }
 
     fun disconnect() {
+        library.reset()
         job?.cancel()
         job = null
         busy = false
@@ -173,6 +175,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ConnectionIssue.Gate) {
+                library.reset()
                 clearData()
                 val previous = external
                 gate = ""
@@ -191,6 +194,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
                     }
                 }
             } catch (e: ConnectionIssue.SignIn) {
+                library.reset()
                 clearData()
                 session = null
                 otp = false
