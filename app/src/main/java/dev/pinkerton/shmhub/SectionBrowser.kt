@@ -76,6 +76,10 @@ internal fun SectionBrowser(
     connection: ShmConnection, root: ReadSection, open: Open,
     searchRequested: Boolean, onFocused: () -> Unit, profileId: Long?, path: SectionNavigation?
 ) {
+    if (root == ReadSection.TOPOLOGY) {
+        TopologyScreen(connection,open,searchRequested,onFocused)
+        return
+    }
     if (root == ReadSection.CONFIG) {
         ConfigurationScreen(connection, open, searchRequested, onFocused)
         return

@@ -91,6 +91,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 } else if (!sent && !connection.busy) {
                     sent = true
                     when (change) {
+                        is DiagramChange -> connection.updateDiagram(change,done)
                         is TemplateChange -> connection.updateTemplate(change,done)
                         is AdminChange -> connection.updateAdmin(change,{ createPasskey(context,it,change.name) },done)
                         is PeopleChange -> connection.updatePeople(change,done)
@@ -104,6 +105,11 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 Text(when {
                     review == null -> "Проверить"
                     delete -> "Удалить"
+                    review is DiagramChange -> when ((review as DiagramChange).action) {
+                        DiagramAction.SAVE -> "Сохранить"
+                        DiagramAction.CLEAR -> "Сбросить"
+                        DiagramAction.REFRESH -> "Обновить"
+                    }
                     review is TemplateChange -> when ((review as TemplateChange).action) {
                         TemplateAction.RUN -> "Выполнить"
                         TemplateAction.CREATE,TemplateAction.CLONE -> "Создать"

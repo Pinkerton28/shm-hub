@@ -130,9 +130,15 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         if (session == null) stage = Stage.LOGIN else refreshData()
     }
 
+    internal val diagramDrafts = mutableStateMapOf<String,LayoutDraft>()
+    internal val diagramHidden = mutableStateListOf<String>()
+    internal var diagramEvent by mutableStateOf("")
     internal val templateDrafts = mutableStateMapOf<String,Pair<String,Document>>()
     internal val openTemplates = mutableStateListOf<String>()
     private fun clearData() {
+        diagramDrafts.clear()
+        diagramHidden.clear()
+        diagramEvent = ""
         templateDrafts.clear()
         openTemplates.clear()
         clearOverview()
@@ -357,6 +363,17 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         perform {
             val result = withContext(Dispatchers.IO) { api.browse(query) }
             loaded(result)
+        }
+    }
+
+    fun updateDiagram(change:DiagramChange,complete:(String)->Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server),gate,session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.diagram().apply(change) }
+            if (change.action == DiagramAction.SAVE) diagramDrafts.remove(change.event)
+            complete(result)
+            timestamp()
         }
     }
 

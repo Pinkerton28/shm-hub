@@ -89,6 +89,7 @@ internal enum class Endpoint(val path: String) {
     LOGS("admin/logs/api"),
     ANALYTICS("admin/analytics"),
     TOPOLOGY("admin/topology"),
+    TOPOLOGY_CLEAR("admin/topology/cache/clear"),
     CLOUD("admin/cloud/user"),
     SUBSCRIPTION("admin/cloud/proxy/service/sub/get"),
     PROVIDERS("admin/cloud/proxy/service/paysystems/list"),
@@ -185,6 +186,13 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
+
+    private object ClearTopology : Write { override val method = "POST" }
+
+    fun diagram() = DiagramGateway({ endpoint,params -> request(endpoint,params) },::storage,
+        { records().apply(it) },{
+            JSONObject(transfer(Endpoint.TOPOLOGY_CLEAR,emptyMap(),JSONObject(),update = ClearTopology).toString(Charsets.UTF_8))
+        })
 
     private class TemplateWrite(val change:TemplateChange):Write {
         override val method = change.action.method
@@ -367,7 +375,9 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is TemplateWrite) {
+        if (update === ClearTopology) {
+            check(endpoint == Endpoint.TOPOLOGY_CLEAR && body?.length() == 0 && storage == null && query.isEmpty())
+        } else if (update is TemplateWrite) {
             val change = update.change
             check(storage == null && consoleEnd == null && endpoint == change.action.endpoint && query == change.query)
             check((body == null) == (change.action == TemplateAction.DELETE))
@@ -471,7 +481,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                 if (update.change.action == AdminAction.SET_HOOK) fail("Проверьте вебхук. Прежний мог быть удален.")
                 fail("SHM не подтвердил действие (HTTP $status). Обновите раздел.")
             }
-            if ((update is RecordWrite || update is CatalogWrite || update is ServerWrite || update is TaskWrite || update is PeopleWrite || update is TemplateWrite) && status in 400..599 && status != 401) {
+            if ((update === ClearTopology || update is RecordWrite || update is CatalogWrite || update is ServerWrite || update is TaskWrite || update is PeopleWrite || update is TemplateWrite) && status in 400..599 && status != 401) {
                 if (status == 403) fail("Нет прав на это действие.")
                 fail("SHM не подтвердил операцию (HTTP $status). Обновите список перед повтором.")
             }

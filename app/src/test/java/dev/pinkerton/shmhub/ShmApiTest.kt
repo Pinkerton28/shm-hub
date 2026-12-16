@@ -59,7 +59,7 @@ class ShmApiTest {
         assertEquals("$adminOrigin/shm/v1/admin/transport/ssh/test",endpointUrl(admin,Endpoint.SSH_TEST))
         assertEquals("$adminOrigin/shm/v1/admin/transport/ssh/init",endpointUrl(admin,Endpoint.SSH_INIT))
         assertEquals("$adminOrigin/shm/v1/admin/server/identity/generate",endpointUrl(admin,Endpoint.GENERATE_KEY))
-        val publicAndBase = setOf(
+        val publicAndBase = setOf("admin/topology/cache/clear",
             "admin/template-rename",
             "admin/template-favorites",
             "admin/template-execute",
