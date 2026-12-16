@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.first
 
 @Composable
-private fun <T : Any> CardData(
+internal fun <T : Any> CardData(
     connection: ShmConnection, id: Long, revision: Int, offset: Int = 0,
     fetch: (ShmApi) -> T, content: @Composable (T) -> Unit
 ) {
@@ -41,7 +41,7 @@ private fun <T : Any> CardData(
 }
 
 @Composable
-private fun FieldRow(label: String, value: String) {
+internal fun FieldRow(label: String, value: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 45.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(label, Modifier.weight(1f), color = colors.onSurfaceVariant, fontSize = 14.sp, lineHeight = 19.sp)

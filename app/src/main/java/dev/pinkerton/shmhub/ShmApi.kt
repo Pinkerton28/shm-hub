@@ -25,6 +25,7 @@ internal enum class Endpoint(val path: String) {
     GROUPS("admin/user/group"),
     PROFILES("admin/user/profile"),
     SERVICES("admin/user/service"),
+    SERVICE_TASKS("admin/user/service/spool"),
     WITHDRAWALS("admin/user/service/withdraw"),
     BONUSES("admin/user/bonus"),
     STORAGE("admin/storage/manage"),
@@ -172,6 +173,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
 
     fun source(ref: SourceRef) = fetchSource(ref) { endpoint, params -> request(endpoint, params) }
+
+    fun billingCard(target: BillingTarget) = loadBillingCard(target) { endpoint, params -> request(endpoint, params) }
 
     fun profile(id: Long) = loadUserProfile(id) { endpoint, params -> request(endpoint, params) }
 

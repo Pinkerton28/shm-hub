@@ -74,12 +74,9 @@ private fun SectionTabs(root: ReadSection, section: ReadSection, open: Open, rep
 @Composable
 internal fun SectionBrowser(
     connection: ShmConnection, root: ReadSection, open: Open,
-    searchRequested: Boolean, onFocused: () -> Unit, profileId: Long? = null
+    searchRequested: Boolean, onFocused: () -> Unit, profileId: Long?, path: SectionNavigation?
 ) {
-    val initial = profileId?.let { ReadQuery(root, "user_id", it.toString()) }
-    val navigation = remember(root, profileId) {
-        if (root == ReadSection.TEMPLATES) connection.library else SectionNavigation(initial ?: ReadQuery(root))
-    }
+    val navigation = path ?: connection.library
     val stack = navigation.stack
     val current = navigation.current
     val query = current.query
@@ -149,6 +146,7 @@ internal fun SectionBrowser(
             Text(section.title, style = MaterialTheme.typography.titleLarge)
         } else if (profileId != null) {
             Label("Пользователь #$profileId")
+            if (query.subject != null) Caption("Услуга пользователя #${query.value}")
         } else SectionTabs(root, section, open) { load(it) }
 
         if (section == ReadSection.ANALYTICS) {
@@ -234,13 +232,17 @@ internal fun SectionBrowser(
             }
             key(query, category, if (section.paged) "" else term) {
                 Surface(shape = RoundedCornerShape(18.dp), color = colors.surface) {
-                    LazyColumn(state = if (section in cloudLibrary || section == ReadSection.VERSIONS)
-                        current.position else androidx.compose.foundation.lazy.rememberLazyListState()) {
+                    LazyColumn(state = current.position) {
                         if (shown.isEmpty()) item { Item("Нет данных") }
                         itemsIndexed(shown) { _, row ->
-                            Item(row.title, row.note, row.value.take(18), error = row.problem) {
+                            if (row.billing?.kind == CardKind.SERVICE) {
+                                ServiceBranch(connection, row, current, emptyList()) { route ->
+                                    focus.clearFocus()
+                                    open(route)
+                                }
+                            } else Item(row.title, row.note, row.value.take(18), error = row.problem) {
                                 focus.clearFocus()
-                                selected = row
+                                if (row.billing != null) open(row.billing.route) else selected = row
                             }
                             HorizontalDivider(color = colors.surfaceVariant)
                         }
@@ -295,6 +297,7 @@ internal fun ReadRow.matchesSearch(section: ReadSection, text: String): Boolean 
 }
 
 internal class SectionLocation(val query: ReadQuery) {
+    val expanded = mutableStateMapOf<Long, Boolean>()
     var position by mutableStateOf(LazyListState())
         private set
     var term by mutableStateOf(if (query.section.paged || query.section == ReadSection.TEMPLATES) query.value else "")

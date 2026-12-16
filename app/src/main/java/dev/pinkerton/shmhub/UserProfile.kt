@@ -38,6 +38,14 @@ private fun protect(value: Any?, depth: Int = 0): Any {
     }
 }
 
+private fun JSONObject.parsedSettings(): JSONObject? = when (val value = opt("settings")) {
+    is JSONObject -> value
+    is String -> runCatching { JSONObject(value) }.getOrNull()
+    else -> if (isNull("settings")) JSONObject() else null
+}
+
+internal fun JSONObject.maskedSettings(): String? = parsedSettings()?.let { (protect(it) as JSONObject).toString(2) }
+
 private fun JSONObject.detail(key: String) = if (isNull(key)) "" else optString(key)
 private fun JSONObject.money(key: String) = detail(key).asMoney().ifBlank { "Не указано" }
 private fun JSONObject.flag(key: String) = detail(key).yesNo().ifBlank { "Не указано" }
@@ -75,11 +83,7 @@ internal fun loadUserProfile(id: Long, get: (Endpoint, Map<String, String>) -> J
         get(Endpoint.ACCOUNTS, mapOf("filter" to owner, "limit" to "0")).optJSONArray("data")
             ?.objects()?.filter { it.detail("user_id").toLongOrNull() == id }?.map(::account)
     } catch (_: ConnectionIssue.Failure) { null }
-    val settings = when (val value = row.opt("settings")) {
-        is JSONObject -> value
-        is String -> runCatching { JSONObject(value) }.getOrNull()
-        else -> if (row.isNull("settings")) JSONObject() else null
-    }
+    val settings = row.parsedSettings()
     val auto = settings?.child("auto_payments")
     val enabled = auto?.opt("enabled")
     val limit = auto?.child("withdraw")?.detail("max_amount").orEmpty()

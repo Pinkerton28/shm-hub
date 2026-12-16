@@ -74,6 +74,7 @@ internal data class ReadQuery(
     val cursor: String = "",
     val owner: Long? = null,
     val archived: Boolean = false,
+    val subject: Long? = null,
     val status: String = ""
 ) {
     fun parameters(): Map<String, String> = buildMap {
@@ -87,6 +88,10 @@ internal data class ReadQuery(
                 if (section.numeric(field)) require(value.toLongOrNull() != null)
                 if (field == "parent") put("parent", value)
                 else filter.put(field, if (section.numeric(field)) value else containsFilter(value))
+            }
+            if (subject != null) {
+                require(subject > 0 && "user_id" in section.filters)
+                filter.put("user_id", subject)
             }
             if (status.isNotEmpty()) filter.put("status", status)
             if (section == ReadSection.CATALOG && archived) filter.put("deleted", 1)
@@ -127,7 +132,8 @@ internal data class ReadRow(
     val fields: List<Pair<String, String>> = emptyList(),
     val links: List<Pair<String, ReadQuery>> = emptyList(),
     val source: SourceRef? = null,
-    val filter: String = "", val userId: Long? = null, val problem: Boolean = false
+    val filter: String = "", val userId: Long? = null, val problem: Boolean = false,
+    val billing: BillingTarget? = null
 )
 
 internal data class ReadResult(

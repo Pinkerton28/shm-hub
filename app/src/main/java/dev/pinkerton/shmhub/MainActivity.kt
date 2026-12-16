@@ -82,7 +82,12 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val savedPages = rememberSaveableStateHolder()
     val screen = history.substringAfterLast('|')
     val page = if (live) screen.substringAfter('>') else screen
-    val owner = if (live && '>' in screen) screen.substringBefore('>').removePrefix("user:").toLongOrNull() else null
+    val origin = if (live) screen.substringBefore('>', "") else ""
+    val owner = origin.substringAfterLast(':').toLongOrNull()
+    val service = BillingTarget.parse(origin)?.takeIf { it.kind == CardKind.SERVICE }
+    val card = if (live) BillingTarget.parse(page) else null
+    val paths = remember { mutableMapOf<String, SectionNavigation>() }
+    SideEffect { paths.keys.retainAll(history.split('|').toSet()) }
     val profile = live && page.startsWith("user:")
     var revision by remember(screen) { mutableIntStateOf(0) }
     val hasBack = history.contains('|')
@@ -94,6 +99,8 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val back: () -> Unit = { history = history.substringBeforeLast('|', homePage) }
     BackHandler(hasBack, back)
     val title = when {
+        card != null -> card.title
+        service != null && page == servicesPage -> "Дочерние услуги"
         page.startsWith("user:") -> "Пользователь #"+page.substringAfter(':')
         page.startsWith("account:") -> "Аккаунт"
         page.startsWith("owned:") -> "Аккаунты"
@@ -127,7 +134,8 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp).height(62.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (hasBack) IconButton(onClick = {
-                    if (page != libraryPage || connection?.library?.back() != true) back()
+                    val navigation = if (page == libraryPage) connection?.library else paths[screen]
+                    if (navigation?.back() != true) back()
                 }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
                 else Box(Modifier.padding(horizontal = 6.dp)) { Brand() }
                 Text(title, Modifier.padding(start = 5.dp).weight(1f), fontSize = 21.sp,
@@ -137,7 +145,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                     Modifier.clip(CircleShape).then(badge).background(colors.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                if (profile || owner != null) {
+                if (profile || owner != null || card != null) {
                     IconButton(onClick = { revision++ }, enabled = connection?.busy == false) {
                         Icon(Icons.Default.Refresh, "Обновить")
                     }
@@ -199,7 +207,13 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                 } else if (page == menuPage) {
                     HubMenu(open, connection?.server?.host, connect) { exit = true }
                 } else if (connection != null) {
-                    ShmData(connection, page, open, searchRequested, owner, revision) { searchRequested = false }
+                    if (card != null) BillingScreen(connection, card, revision, open)
+                    else {
+                        val navigation = remoteSection(page)?.takeUnless { it == ReadSection.TEMPLATES }?.let {
+                            paths.getOrPut(screen) { SectionNavigation(initialQuery(it, owner, service)) }
+                        }
+                        ShmData(connection, page, open, searchRequested, owner, revision, navigation) { searchRequested = false }
+                    }
                 } else Pages(page, open, searchRequested) { searchRequested = false }
             }
         }

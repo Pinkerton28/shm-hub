@@ -56,6 +56,14 @@ internal fun readResponse(query: ReadQuery, reply: JSONObject): ReadResult {
         rows.any { it.userId != query.value.toLongOrNull() }) {
         throw ConnectionIssue.Failure("SHM вернул записи другого пользователя")
     }
+    if (query.subject != null && rows.any { it.userId != query.subject })
+        throw ConnectionIssue.Failure("Пользователь не совпадает")
+    if (query.field == "parent" && query.value.isNotBlank() &&
+        raw.objects().any { it.field("parent") != query.value })
+        throw ConnectionIssue.Failure("Не удалось проверить родительскую услугу")
+    if (query.field == "user_service_id" && query.value.isNotBlank() &&
+        raw.objects().any { it.field("user_service_id").ifBlank { it.child("settings").field("user_service_id") } != query.value })
+        throw ConnectionIssue.Failure("Услуга пользователя не совпадает")
     return ReadResult(rows, reply.optInt("items", query.offset + rows.size))
 }
 
@@ -77,6 +85,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
     var value = ""
     var filter = ""
     var source: SourceRef? = null
+    var billing: BillingTarget? = null
     var error = false
     val id = v("id")
     add("ID", id)
@@ -116,6 +125,8 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
         }
         ReadSection.SERVICES -> {
             val us = v("user_service_id")
+            if (owner != null) us.toLongOrNull()?.let { billing = BillingTarget(CardKind.SERVICE, it, owner) }
+            title = title.ifBlank { row.child("services").field("name") }
             note = joinInfo("ID $us", who, v("expire"))
             value = v("status").statusTitle()
             filter = value
@@ -123,7 +134,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
             show("user_service_id" to "ID", "service_id" to "ID услуги", "category" to "Категория",
                 "parent" to "Родитель", "created" to "Создано", "expire" to "Действует до", "next" to "След. услуга")
             add("Автобиллинг", v("auto_bill").yesNo())
-            add("Стоимость", v("cost").asMoney())
+            add("Стоимость", row.child("withdraws").field("total").asMoney())
             link(ReadSection.CATALOG, "service_id", v("service_id"), "Услуга")
             link(section, "user_service_id", v("parent"), "Родитель")
             if (v("is_composite").yesNo() == "Да" || v("children").length > 2 || row.optJSONArray("children") != null)
@@ -134,6 +145,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
         }
         ReadSection.WITHDRAWALS -> {
             val paid = v("withdraw_date").isNotBlank() && !v("withdraw_date").startsWith("0000-")
+            if (owner != null) v("withdraw_id").toLongOrNull()?.let { billing = BillingTarget(CardKind.WITHDRAWAL, it, owner) }
             title = joinInfo("ID " + v("withdraw_id"), title)
             note = joinInfo(who, "US ID " + v("user_service_id"), if (paid) v("withdraw_date") else "Не списано")
             value = v("total").asMoney()
@@ -291,7 +303,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject): ReadRow {
         if (section != ReadSection.ACCOUNTS) link(ReadSection.ACCOUNTS, "user_id", owner.toString(), "Аккаунты")
         if (section != ReadSection.SERVICES) link(ReadSection.SERVICES, "user_id", owner.toString())
     }
-    return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error)
+    return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error, billing)
 }
 
 private fun linkProviders(links: MutableList<Pair<String, ReadQuery>>) {

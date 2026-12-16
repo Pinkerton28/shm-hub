@@ -69,7 +69,7 @@ internal fun HubMenu(open: Open, host: String?, connect: () -> Unit, exit: () ->
 @Composable
 internal fun ShmData(
     connection: ShmConnection, route: String, open: Open,
-    searchRequested: Boolean, owner: Long?, revision: Int, onFocused: () -> Unit
+    searchRequested: Boolean, owner: Long?, revision: Int, navigation: SectionNavigation?, onFocused: () -> Unit
 ) {
     if (route.startsWith("user:")) {
         val id = route.substringAfter(':').toLongOrNull() ?: return
@@ -78,16 +78,15 @@ internal fun ShmData(
     }
     val remote = remoteSection(route)
     if (remote != null) {
-        if (owner == null) SectionBrowser(connection, remote, open, searchRequested, onFocused)
-        else key(owner, revision) {
-            SectionBrowser(connection, remote, open, false, onFocused, owner)
+        key(revision) {
+            SectionBrowser(connection, remote, open, searchRequested, onFocused, owner, navigation)
         }
         return
     }
     val page = readPage(route) ?: return
-    var payment by remember { mutableStateOf<ShmPayment?>(null) }
+    fun showPayment(row: ShmPayment) = open(BillingTarget(CardKind.PAYMENT, row.id, row.user).route)
     if (owner != null && page == ReadPage.PAYMENTS) {
-        ProfilePayments(connection, owner, revision) { payment = it }
+        ProfilePayments(connection, owner, revision) { showPayment(it) }
     } else Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (connection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (connection.error.isNotEmpty()) {
@@ -116,7 +115,7 @@ internal fun ShmData(
                     TextButton(onClick = { open("Аналитика") }) { Text("Аналитика") }
                     Label("Платежи")
                     Group {
-                        connection.recent.forEach { p -> LivePayment(p) { payment = p } }
+                        connection.recent.forEach { p -> LivePayment(p) { showPayment(p) } }
                         TextButton(onClick = { open(payPage) }, modifier = Modifier.padding(start = 7.dp)) {
                             Text("Все платежи")
                         }
@@ -139,27 +138,10 @@ internal fun ShmData(
                 Spacer(Modifier.height(18.dp))
             }
         } else {
-            LiveList(connection, page, searchRequested, onFocused, open, { open("user:${it.id}") }, { payment = it })
+            LiveList(connection, page, searchRequested, onFocused, open, { open("user:${it.id}") }, { showPayment(it) })
         }
     }
-    payment?.let { row ->
-        HubOverlay("Просмотр платежа", { payment = null }, true) {
-            Group {
-                Item("ID", value = row.id.toString())
-                Item("Пользователь", value = row.user.toString()) {
-                    payment = null
-                    open("user:${row.user}")
-                }
-                Item("Списания пользователя") {
-                    payment = null
-                    open("user:${row.user}>$withdrawalsPage")
-                }
-                Item("Сумма", value = row.amount.rubles())
-                Item("Плат. система", row.system)
-                Item("Дата", row.date)
-            }
-        }
-    }
+
 }
 
 @Composable
