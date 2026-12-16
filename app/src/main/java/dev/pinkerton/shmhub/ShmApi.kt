@@ -156,6 +156,18 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
 
+    private class RecordWrite(val change: RecordChange) : Write {
+        override val method = change.method
+    }
+
+    fun templateNames() = request(Endpoint.TEMPLATES,mapOf("limit" to "0")).objects("data")
+        .map { it.field("id") }.filter { it.isNotBlank() }.distinct().sorted()
+
+    fun records() = RecordGateway({ endpoint,params -> request(endpoint,params) },::storage) { change,body ->
+        val bytes = transfer(change.endpoint,change.query,body,update = RecordWrite(change))
+        JSONObject(bytes.toString(Charsets.UTF_8))
+    }
+
     private class LedgerWrite(val command: LedgerCommand) : Write {
         override val method = command.action.method
     }
@@ -226,7 +238,11 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is LedgerWrite) {
+        if (update is RecordWrite) {
+            val change = update.change
+            check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query)
+            check((body == null) == (change.method == "DELETE"))
+        } else if (update is LedgerWrite) {
             val cmd = update.command
             check(storage == null && consoleEnd == null && endpoint == cmd.action.endpoint && query == cmd.query())
             check(if (cmd.action == LedgerAction.DELETE) body == null && cmd.snapshot?.target?.kind == CardKind.SERVICE
@@ -248,6 +264,9 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         check(storage == null || endpoint == Endpoint.STORAGE && body == null && query.isEmpty())
         check((endpoint == Endpoint.CONSOLE) == (consoleEnd != null))
         val address = when {
+            update is RecordWrite && update.method == "DELETE" -> server.newBuilder()
+                .addPathSegments("shm/v1/" + endpoint.path).addPathSegment(update.change.key)
+                .apply { for ((name,value) in query) addQueryParameter(name,value) }.build().toString()
             storage != null -> storageUrl(server, storage)
             update is ConfigWrite && update.key.isNotEmpty() -> endpointUrl(server, endpoint) + "/" + update.key
             else -> endpointUrl(server, endpoint, query)
@@ -281,6 +300,10 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = update?.method ?: "GET"
 
             val status = conn.responseCode
+            if (update is RecordWrite && status in 400..599 && status != 401) {
+                if (status == 403) fail("Нет прав на это действие.")
+                fail("SHM не подтвердил операцию (HTTP $status). Обновите список перед повтором.")
+            }
             if (update is LedgerWrite && status in 400..599 && status != 401) {
                 if (status == 403) fail("Нет прав на это действие.")
                 val reason = conn.errorStream?.bufferedReader()?.use { reader ->

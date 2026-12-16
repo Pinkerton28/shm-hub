@@ -18,40 +18,7 @@ internal fun StartBillingAction(connection: ShmConnection, owner: Long?, payment
     val id = selected
     val title = if (payment) "Начисление платежа" else "Новая услуга пользователя"
     if (id == null) {
-        var term by remember { mutableStateOf("") }
-        var query by remember { mutableStateOf("") }
-        var offset by remember { mutableIntStateOf(0) }
-        var attempt by remember { mutableIntStateOf(0) }
-        HubOverlay(title,close,bottom = false,secure = true) {
-            val focus = LocalFocusManager.current
-            fun search() {
-                focus.clearFocus()
-                offset = 0
-                query = term.trim().removePrefix("#")
-                attempt++
-            }
-            HubField(term,{ term = it.take(128) },label = "Пользователь *",
-                placeholder = { Text("ID, логин или имя") },
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search,autoCorrectEnabled = false),
-                keyboardActions = KeyboardActions(onSearch = { search() }))
-            HubAction(::search,Modifier.fillMaxWidth(),enabled = !connection.busy) { Text("Искать") }
-            if (term.trim().removePrefix("#") == query) {
-                CardData(connection,0L,attempt,offset,fetch = { it.users(query,offset) }) { batch ->
-                    if (batch.rows.isEmpty()) Caption("Нет данных")
-                    else Group {
-                        for (row in batch.rows) Item("Пользователь #${row.id}",row.name,row.balance?.rubles().orEmpty()) {
-                            selected = row.id
-                        }
-                    }
-                    Row {
-                        TextButton(onClick = { offset -= pageSize },enabled = offset > 0) { Text("Назад") }
-                        TextButton(onClick = { offset += pageSize },enabled = offset + batch.rows.size < batch.total) {
-                            Text("Далее")
-                        }
-                    }
-                }
-            }
-        }
+        SelectRecordUser(connection,title,close) { selected = it }
         return
     }
     var user by remember(id) { mutableStateOf<UserProfile?>(null) }
@@ -245,6 +212,45 @@ internal fun LedgerForm(
                 Caption("SHM может изменить баланс, бонусы и срок действия услуги.")
             if (removing || changing || action == LedgerAction.STOP)
                 Caption("Изменение может затронуть дочерние услуги.")
+        }
+    }
+}
+
+
+@Composable
+internal fun SelectRecordUser(connection: ShmConnection, title: String, close: () -> Unit, select: (Long) -> Unit) {
+    var term by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf("") }
+    var offset by remember { mutableIntStateOf(0) }
+    var attempt by remember { mutableIntStateOf(0) }
+    HubOverlay(title,close,bottom = false,secure = true) {
+        val focus = LocalFocusManager.current
+        fun search() {
+            focus.clearFocus()
+            offset = 0
+            query = term.trim().removePrefix("#")
+            attempt++
+        }
+        HubField(term,{ term = it.take(128) },label = "Пользователь *",
+            placeholder = { Text("ID, логин или имя") },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search,autoCorrectEnabled = false),
+            keyboardActions = KeyboardActions(onSearch = { search() }))
+        HubAction(::search,Modifier.fillMaxWidth(),enabled = !connection.busy) { Text("Искать") }
+        if (term.trim().removePrefix("#") == query) {
+            CardData(connection,0L,attempt,offset,fetch = { it.users(query,offset) }) { batch ->
+                if (batch.rows.isEmpty()) Caption("Нет данных")
+                else Group {
+                    for (row in batch.rows) Item("Пользователь #${row.id}",row.name,row.balance?.rubles().orEmpty()) {
+                        select(row.id)
+                    }
+                }
+                Row {
+                    TextButton(onClick = { offset -= pageSize },enabled = offset > 0) { Text("Назад") }
+                    TextButton(onClick = { offset += pageSize },enabled = offset + batch.rows.size < batch.total) {
+                        Text("Далее")
+                    }
+                }
+            }
         }
     }
 }

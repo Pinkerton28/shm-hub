@@ -20,7 +20,7 @@ internal sealed interface ClientRecord {
     class Promo(
         override val owner: Long?, val code: String, val template: String, val created: String,
         val expire: String, val reusable: Boolean, val enabled: Boolean, val remaining: Long?,
-        val used: String, val usedBy: Long?, val settings: String?, val expired: Boolean
+        val used: String, val usedBy: Long?, val settings: String?, val expired: Boolean, val version: String = ""
     ) : ClientRecord {
         val redeemed get() = usedBy != null || used.isNotBlank()
         val state get() = when {
@@ -67,7 +67,7 @@ internal fun JSONObject.promoRecord(now: LocalDateTime = LocalDateTime.now(ZoneI
     } catch (_: DateTimeParseException) { false }
     return ClientRecord.Promo(positive("user_id"), raw("id"), raw("template_id"), timestamp("created"),
         expire, settings.raw("reusable").yesNo() == "Да", settings.raw("status").yesNo() != "Нет",
-        settings.raw("quantity").toLongOrNull(), timestamp("used"), positive("used_by"), maskedSettings(), expired)
+        settings.raw("quantity").toLongOrNull(), timestamp("used"), positive("used_by"), maskedSettings(), expired, configVersion(this))
 }
 
 internal class PromoUse(val date: String, val user: Long?)

@@ -85,6 +85,8 @@ internal fun SectionBrowser(
     val current = navigation.current
     val query = current.query
     val section = query.section
+    var creating by remember(current) { mutableStateOf(false) }
+    var notice by remember(current) { mutableStateOf("") }
     var ordering by remember(query) { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
     var result by remember(query, reload) { mutableStateOf<ReadResult?>(null) }
@@ -172,6 +174,9 @@ internal fun SectionBrowser(
                     HubTab(query.months == months, { load(query.copy(months = months)) }, { Text(label) })
                 }
             }
+        }
+        createRecordTitle(section)?.let { title ->
+            TextButton(onClick = { creating = true }, enabled = !connection.busy) { Text(title) }
         }
         if (section == ReadSection.SERVICES && query.field != "parent") {
             TextButton(onClick = { ordering = true }, enabled = !connection.busy) { Text("Новая услуга пользователя") }
@@ -287,8 +292,19 @@ internal fun SectionBrowser(
             result.service?.let { open(it.route) }
         }
     }
+    fun changed(message: String) {
+        creating = false
+        current.record = null
+        notice = message
+        reload++
+    }
+    if (creating) CreateRecord(connection,section,profileId,{ creating = false },::changed)
+    if (notice.isNotBlank()) HubOverlay(section.title,{ notice = "" },bottom = true,secure = true) {
+        androidx.compose.foundation.text.selection.SelectionContainer { Text(notice) }
+        HubAction({ notice = "" },Modifier.fillMaxWidth()) { Text("Закрыть") }
+    }
     current.record?.let { record ->
-        ClientRecordScreen(connection, record, open) { current.record = null }
+        ClientRecordScreen(connection, record, open, ::changed) { current.record = null }
     }
     selected?.let { row ->
         var viewing by remember(row) { mutableStateOf(false) }

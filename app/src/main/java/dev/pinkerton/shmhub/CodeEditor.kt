@@ -152,31 +152,7 @@ fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) 
                 }) { Text("↷", color = if (redo.isEmpty()) codeMuted.copy(alpha = .4f) else codeText,
                     fontSize = 23.sp, modifier = Modifier.semantics { contentDescription = "Повторить" }) }
             }
-            val style = TextStyle(fontFamily = FontFamily.Monospace, color = codeText, fontSize = 14.sp, lineHeight = 22.sp)
-            val transformation = remember(language) {
-                VisualTransformation { TransformedText(highlight(it.text, language), OffsetMapping.Identity) }
-            }
-            val numbers = remember(code.text) { (1..(code.text.count { it == '\n' } + 1)).joinToString("\n") }
-            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0B1322))) {
-                val gutter = if (numbers.length < 290) 42.dp else 62.dp
-                val width = (maxWidth - gutter).coerceAtLeast(1.dp)
-                val height = maxHeight
-                Row(Modifier.verticalScroll(rememberScrollState()).heightIn(min = height)) {
-                    Text(numbers, style = style, color = codeMuted, textAlign = TextAlign.End,
-                        modifier = Modifier.width(gutter).padding(top = 14.dp, end = 10.dp))
-                    Box(Modifier.width(width).horizontalScroll(rememberScrollState())) {
-                        BasicTextField(
-                            value = code, onValueChange = ::update,
-                            modifier = Modifier.widthIn(min = width).heightIn(min = height)
-                                .focusRequester(requester).semantics { contentDescription = "Исходный код" }
-                                .padding(start = 4.dp, top = 14.dp, end = 20.dp, bottom = 32.dp),
-                            textStyle = style, cursorBrush = SolidColor(codeAccent),
-                            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Text),
-                            visualTransformation = transformation
-                        )
-                    }
-                }
-            }
+            CodeInput(code,language,requester,::update)
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
                 listOf("{{ }}" to ("{{ " to " }}"), "IF" to ("{{ IF " to " }}\n\n{{ END }}"),
                     "Tab" to ("    " to ""), "()" to ("(" to ")"), "[]" to ("[" to "]"),
@@ -313,6 +289,52 @@ private fun SourceLines(lines: List<String>, syntax: String, follow: Boolean) {
                 }
                 Text(styled, color = codeText, style = style, modifier = Modifier.weight(1f))
             }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.CodeInput(code: TextFieldValue, language: String, requester: FocusRequester,
+                                  update: (TextFieldValue) -> Unit) {
+    val style = TextStyle(fontFamily = FontFamily.Monospace, color = codeText, fontSize = 14.sp, lineHeight = 22.sp)
+    val transformation = remember(language) {
+        VisualTransformation { TransformedText(highlight(it.text, language), OffsetMapping.Identity) }
+    }
+    val numbers = remember(code.text) { (1..(code.text.count { it == '\n' } + 1)).joinToString("\n") }
+    BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0B1322))) {
+        val gutter = if (numbers.length < 290) 42.dp else 62.dp
+        val width = (maxWidth - gutter).coerceAtLeast(1.dp)
+        val height = maxHeight
+        Row(Modifier.verticalScroll(rememberScrollState()).heightIn(min = height)) {
+            Text(numbers, style = style, color = codeMuted, textAlign = TextAlign.End,
+                modifier = Modifier.width(gutter).padding(top = 14.dp, end = 10.dp))
+            Box(Modifier.width(width).horizontalScroll(rememberScrollState())) {
+                BasicTextField(
+                    value = code, onValueChange = update,
+                    modifier = Modifier.widthIn(min = width).heightIn(min = height)
+                        .focusRequester(requester).semantics { contentDescription = "Исходный код" }
+                        .padding(start = 4.dp, top = 14.dp, end = 20.dp, bottom = 32.dp),
+                    textStyle = style, cursorBrush = SolidColor(codeAccent),
+                    keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Text),
+                    visualTransformation = transformation
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RecordEditor(title: String, source: String, json: Boolean, close: () -> Unit, done: (String) -> Unit) {
+    var code by remember { mutableStateOf(TextFieldValue(source)) }
+    val requester = remember { FocusRequester() }
+    HubWindow(close,secure = true) {
+        Column(Modifier.fillMaxSize().background(codeBackground).safeDrawingPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = close) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"Отмена",tint = codeText) }
+                Text(title,Modifier.weight(1f),color = codeText)
+                TextButton(onClick = { done(code.text) }) { Text("Готово",color = codeAccent) }
+            }
+            CodeInput(code,if (json) "JSON" else "Текст",requester) { code = it }
         }
     }
 }

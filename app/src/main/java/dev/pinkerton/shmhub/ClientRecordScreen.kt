@@ -17,7 +17,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun ClientRecordScreen(connection: ShmConnection, record: ClientRecord, open: Open, close: () -> Unit) {
+internal fun ClientRecordScreen(connection: ShmConnection, record: ClientRecord, open: Open,
+                                changed: (String) -> Unit = {}, close: () -> Unit) {
     val title = when (record) {
         is ApiLog -> "Запись лога"
         is ProfileAccount -> "Аккаунт"
@@ -33,8 +34,11 @@ internal fun ClientRecordScreen(connection: ShmConnection, record: ClientRecord,
                 is ProfileAccount -> AccountDetails(record, open)
                 is PersonalRecord -> PersonalDetails(record, open)
                 is ClientRecord.Bonus -> BonusDetails(record, open)
-                is ClientRecord.Storage -> StorageDetails(record, connection, open)
-                is ClientRecord.Promo -> PromoDetails(record, connection, open)
+                is ClientRecord.Storage -> StorageDetails(record, connection, open, changed)
+                is ClientRecord.Promo -> {
+                    PromoDetails(record, connection, open)
+                    if (!record.redeemed && record.owner != null) RecordActions(connection,record,null,changed)
+                }
             }
         }
     }
@@ -94,7 +98,7 @@ private fun RelatedRecords(owner: Long?, open: Open) {
 }
 
 @Composable
-private fun StorageDetails(item: ClientRecord.Storage, connection: ShmConnection, open: Open) {
+private fun StorageDetails(item: ClientRecord.Storage, connection: ShmConnection, open: Open, changed: (String) -> Unit) {
     RecordHeader("Название", item.name)
     Group {
         OwnerRow("Пользователь", item.owner, open)
@@ -109,6 +113,7 @@ private fun StorageDetails(item: ClientRecord.Storage, connection: ShmConnection
     if (item.owner == null) Text("SHM не указал владельца записи", color = colors.error)
     else CardData(connection, item.owner, 0, fetch = { it.storage(item) }) { file ->
         StorageFile(item, file)
+        RecordActions(connection,item,file,changed)
     }
     Group { DocumentRow(item.name, "Settings", item.settings) }
     RelatedRecords(item.owner, open)

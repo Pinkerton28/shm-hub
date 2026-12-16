@@ -352,6 +352,16 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun updateRecord(change: RecordChange, complete: (String) -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.records().apply(change) }
+            complete(result)
+            timestamp()
+        }
+    }
+
     fun updateLedger(command: LedgerCommand, preview: ChargePreview?, complete: (LedgerResult) -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)
