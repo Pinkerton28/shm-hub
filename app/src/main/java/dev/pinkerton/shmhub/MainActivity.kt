@@ -87,6 +87,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
         origin.substringAfterLast(':').toLongOrNull() else null
     val service = BillingTarget.parse(origin)?.takeIf { it.kind == CardKind.SERVICE }
     val card = if (live) BillingTarget.parse(page) else null
+    val server = if (live) ServerTarget.parse(page) else null
     val paths = remember { mutableMapOf<String, SectionNavigation>() }
     SideEffect { paths.keys.retainAll(history.split('|').toSet()) }
     val profile = live && page.startsWith("user:")
@@ -100,6 +101,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val back: () -> Unit = { history = history.substringBeforeLast('|', homePage) }
     BackHandler(hasBack, back)
     val title = when {
+        server != null -> server.title
         card != null -> card.title
         service != null && page == servicesPage -> "Дочерние услуги"
         page.startsWith("user:") -> "Пользователь #"+page.substringAfter(':')
@@ -146,7 +148,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                     Modifier.clip(CircleShape).then(badge).background(colors.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                if (profile || owner != null || card != null) {
+                if (profile || owner != null || card != null || server != null) {
                     IconButton(onClick = { revision++ }, enabled = connection?.busy == false) {
                         Icon(Icons.Default.Refresh, "Обновить")
                     }
@@ -208,13 +210,18 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                 } else if (page == menuPage) {
                     HubMenu(open, connection?.server?.host, connect) { exit = true }
                 } else if (connection != null) {
-                    if (card != null) BillingScreen(connection, card, revision, open)
+                    if (server != null) ServerScreen(connection, server, revision, open)
+                    else if (card != null) BillingScreen(connection, card, revision, open)
                     else {
                         val navigation = remoteSection(page)?.takeUnless { it == ReadSection.TEMPLATES }?.let {
                             paths.getOrPut(screen) {
                                 val query = when {
                                     origin.startsWith("plan:") && it == ReadSection.SERVICES ->
                                         ReadQuery(it, "service_id", origin.substringAfter(':'))
+                                    origin.startsWith("group:") && it in listOf(ReadSection.SERVERS, ReadSection.EVENTS) ->
+                                        ReadQuery(it, "server_gid", origin.substringAfter(':'))
+                                    origin.startsWith("identity:") && it == ReadSection.SERVERS ->
+                                        ReadQuery(it, "key_id", origin.substringAfter(':'))
                                     origin.startsWith("group:") && it == ReadSection.SERVER_GROUPS ->
                                         ReadQuery(it, "group_id", origin.substringAfter(':'))
                                     else -> initialQuery(it, owner, service)

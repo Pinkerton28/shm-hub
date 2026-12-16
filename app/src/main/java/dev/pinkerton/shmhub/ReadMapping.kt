@@ -85,6 +85,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
     var value = ""
     var filter = ""
     var source: SourceRef? = null
+    var server: ServerTarget? = null
     var billing: BillingTarget? = null
     var record: ClientRecord? = null
     var error = false
@@ -198,22 +199,22 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
             value = options?.field("prio").orEmpty().let { if (it.isBlank()) "" else "№ $it" }
         }
         ReadSection.SERVERS -> {
-            note = joinInfo("#" + v("server_id"), v("transport"), "Группа " + v("server_gid"))
-            value = if (v("enabled").yesNo() == "Да") "Включен" else "Выключен"
-            show("server_id" to "ID", "server_gid" to "Группа", "transport" to "Транспорт",
-                "services_count" to "Услуг", "max_services" to "Макс. кол. услуг", "fail_count" to "Количество сбоев")
-            link(ReadSection.SERVER_GROUPS, "group_id", v("server_gid"))
+            server = v("server_id").toLongOrNull()?.takeIf { it > 0 }?.let { ServerTarget(ServerKind.SERVER, it) }
+            val group = v("server_gid")
+            val host = if (v("transport") == "local") "" else visibleHost(v("host"))
+            val groupName = groups[group]?.field("name").orEmpty().ifBlank { "Группа #$group" }
+            note = joinInfo("#" + v("server_id"), v("transport"), groupName) + if (host.isBlank()) "" else "\n$host"
+            value = serverState(v("enabled"))
+            error = v("enabled").yesNo() == "Нет"
         }
         ReadSection.SERVER_GROUPS -> {
-            val group = v("group_id")
-            note = joinInfo("#$group", v("transport"), v("type"))
-            show("group_id" to "ID", "transport" to "Транспорт", "type" to "Тип")
-            link(ReadSection.SERVERS, "server_gid", group, "Сервера")
-            link(ReadSection.EVENTS, "server_gid", group)
+            server = v("group_id").toLongOrNull()?.takeIf { it > 0 }?.let { ServerTarget(ServerKind.GROUP, it) }
+            note = joinInfo("#" + v("group_id"), distributionName(v("type")))
+            value = v("transport")
         }
         ReadSection.KEYS -> {
+            server = id.toLongOrNull()?.takeIf { it > 0 }?.let { ServerTarget(ServerKind.KEY, it) }
             note = "ID $id"
-            add("Публичный ключ", if (v("public_key").isBlank()) "Нет" else "Задан")
         }
         ReadSection.QUEUES -> {
             title = title.ifBlank { "Очередь #$id" }
@@ -284,7 +285,7 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
         if (section != ReadSection.SERVICES) link(ReadSection.SERVICES, "user_id", owner.toString())
     }
     return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error, billing, record,
-        section == ReadSection.CATALOG && row.childTariffs().isNotEmpty())
+        section == ReadSection.CATALOG && row.childTariffs().isNotEmpty(), server)
 }
 
 private fun linkProviders(links: MutableList<Pair<String, ReadQuery>>) {

@@ -120,7 +120,7 @@ internal fun eventCard(row: JSONObject, get: (Endpoint, Map<String, String>) -> 
     val links = mutableListOf<CardLine>()
     val label = groupLabel(groupId, group)
     if ((groupId.toLongOrNull() ?: 0L) > 0) {
-        links += CardLine("Группа серверов", label, "group:$groupId>${ReadSection.SERVER_GROUPS.route}")
+        links += CardLine("Группа серверов", label, "server-group:$groupId")
     } else fields += CardLine("Группа серверов", label)
     if (settings.has("subject") || group?.field("transport").equals("mail", true))
         fields += CardLine("Тема письма", settings.rawField("subject").ifBlank { "Нет" })

@@ -127,6 +127,8 @@ internal fun SectionBrowser(
     val chosen = if (statuses.isEmpty()) category else query.status
     fun categoryLabel(value: String) = when {
         value.isEmpty() -> "Все"
+        section == ReadSection.SERVERS -> serverState(value)
+        section == ReadSection.SERVER_GROUPS -> distributionName(value)
         statuses.isNotEmpty() -> value.statusTitle()
         else -> value
     }
@@ -243,6 +245,7 @@ internal fun SectionBrowser(
                             } else Item(row.title, row.note, row.value.take(18), error = row.problem) {
                                 focus.clearFocus()
                                 when {
+                                    row.server != null -> open(row.server.route)
                                     row.billing != null -> open(row.billing.route)
                                     row.record != null -> current.record = row.record
                                     else -> selected = row

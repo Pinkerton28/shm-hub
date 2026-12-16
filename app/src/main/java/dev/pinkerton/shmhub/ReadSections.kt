@@ -22,9 +22,12 @@ internal enum class ReadSection(
     CATALOG(catalogPage, Endpoint.CATALOG, mapOf("service_id" to "ID", "name" to "Название", "category" to "Категория")),
     EVENTS(eventsPage, Endpoint.EVENTS, mapOf("id" to "ID", "title" to "Название", "name" to "Событие",
         "category" to "Категория", "template_id" to "Шаблон", "server_gid" to "Группа серверов", "kind" to "Тип")),
-    SERVERS("Сервера/Список", Endpoint.SERVERS, mapOf("server_id" to "ID", "server_gid" to "Группа", "name" to "Имя")),
-    SERVER_GROUPS("Сервера/Группы", Endpoint.SERVER_GROUPS, mapOf("group_id" to "ID", "name" to "Название")),
-    KEYS("Сервера/Ключи", Endpoint.IDENTITIES, mapOf("id" to "ID")),
+    SERVERS("Сервера/Список", Endpoint.SERVERS, mapOf("server_id" to "ID", "server_gid" to "Группа",
+        "name" to "Имя", "host" to "Хост", "transport" to "Транспорт", "ip" to "IP",
+        "weight" to "Вес", "services_count" to "Услуг", "fail_count" to "Количество сбоев",
+        "max_services" to "Макс. кол. услуг", "key_id" to "Ключ")),
+    SERVER_GROUPS("Сервера/Группы", Endpoint.SERVER_GROUPS, mapOf("group_id" to "ID", "name" to "Название", "transport" to "Транспорт")),
+    KEYS("Сервера/Ключи", Endpoint.IDENTITIES, mapOf("id" to "ID", "name" to "Название")),
     QUEUES("Задачи/Очереди", Endpoint.QUEUES, mapOf("id" to "ID", "name" to "Название")),
     JOBS("Задачи/Текущие задачи", Endpoint.JOBS, taskFields()),
     ARCHIVE("Задачи/Архив задач", Endpoint.ARCHIVE, taskFields()),
@@ -45,12 +48,14 @@ internal enum class ReadSection(
 
     val fullList get() = this == CATALOG || this == EVENTS
     val statuses: List<String> get() = when (this) {
+        SERVERS -> listOf("1", "0")
+        SERVER_GROUPS -> listOf("random", "by-one", "evenly")
         SERVICES -> listOf("ACTIVE", "BLOCK", "NOT PAID", "INIT", "PROGRESS", "ERROR", "REMOVED")
         JOBS, ARCHIVE -> listOf("NEW", "SUCCESS", "FAIL", "DELAYED", "STUCK", "PAUSED", "SKIPPED", "DELETED")
         else -> emptyList()
     }
 
-    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "name", "category", "method", "key", "title", "template_id", "kind") &&
+    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "name", "category", "method", "key", "title", "template_id", "kind", "host", "ip", "transport") &&
         !(this == TEMPLATES && field == "id")
 }
 
@@ -90,13 +95,22 @@ internal data class ReadQuery(
                 if (field == "parent") put("parent", value)
                 else if (section == ReadSection.EVENTS && field in setOf("category", "template_id"))
                     filter.put("settings", JSONObject().put(field, containsFilter(value)))
+                else if (section == ReadSection.SERVERS && field in setOf("max_services", "key_id"))
+                    filter.put("settings", JSONObject().put(field, value.toLong()))
                 else filter.put(field, if (section.numeric(field)) value else containsFilter(value))
             }
             if (subject != null) {
                 require(subject > 0 && "user_id" in section.filters)
                 filter.put("user_id", subject)
             }
-            if (status.isNotEmpty()) filter.put("status", status)
+            if (status.isNotEmpty()) {
+                val key = when (section) {
+                    ReadSection.SERVERS -> "enabled"
+                    ReadSection.SERVER_GROUPS -> "type"
+                    else -> "status"
+                }
+                filter.put(key, status)
+            }
             if (section == ReadSection.CATALOG && archived) filter.put("deleted", 1)
             if (filter.length() > 0) put("filter", filter.toString())
         }
@@ -136,7 +150,8 @@ internal data class ReadRow(
     val links: List<Pair<String, ReadQuery>> = emptyList(),
     val source: SourceRef? = null,
     val filter: String = "", val userId: Long? = null, val problem: Boolean = false,
-    val billing: BillingTarget? = null, val record: ClientRecord? = null, val hasChildren: Boolean = false
+    val billing: BillingTarget? = null, val record: ClientRecord? = null, val hasChildren: Boolean = false,
+    val server: ServerTarget? = null
 )
 
 internal data class ReadResult(

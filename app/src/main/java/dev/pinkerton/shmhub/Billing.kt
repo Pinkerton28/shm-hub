@@ -176,6 +176,9 @@ const val profilesPage = "Пользователи/Профили"
 
 fun panelSelection(page: String, panel: List<String>): String {
     val target = when {
+        page.startsWith("server:") -> "Сервера/Список"
+        page.startsWith("server-group:") -> "Сервера/Группы"
+        page.startsWith("identity:") -> "Сервера/Ключи"
         page.startsWith("user:") -> profilesPage
         page.startsWith("owned:") || page.startsWith("account:") -> accountsPage
         page.startsWith("payment:") -> payPage
