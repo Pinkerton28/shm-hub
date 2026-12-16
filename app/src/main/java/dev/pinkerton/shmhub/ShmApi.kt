@@ -23,6 +23,8 @@ internal enum class Endpoint(val path: String) {
     STATUSES("admin/user/service/statuses"),
     ACCOUNTS("admin/user/accounts"),
     GROUPS("admin/user/group"),
+    USER_LOCATIONS("system/locations"),
+    ADMIN_LOCATIONS("admin/system/locations"),
     PROFILES("admin/user/profile"),
     SERVICES("admin/user/service"),
     SERVICE_TASKS("admin/user/service/spool"),
@@ -208,6 +210,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         require(id > 0)
         return catalogChildren(id, request(Endpoint.CATALOG_CHILDREN, mapOf("service_id" to id.toString())))
     }
+
+    fun accessGroup(id: Long): AccessGroup = loadAccessGroup(id) { endpoint, query -> request(endpoint, query) }
 
     fun task(target: TaskTarget): TaskDetails {
         val section = target.kind.section

@@ -95,36 +95,21 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
     add("Пользователь", v("user_id"))
     when (section) {
         ReadSection.ACCOUNTS -> {
-            val type = v("type")
-            title = if (type.equals("token", true)) "API-токен" else v("login")
-            note = joinInfo(who, type, if (v("primary").yesNo() == "Да") "Основной" else "")
-            add("Тип", type)
-            add("Основной", v("primary").yesNo())
-            add("Группа", settings.field("gid"))
-            add("Верифицирован", settings.field("verified").yesNo())
-            add("Действителен до", settings.field("expire"))
-            link(ReadSection.GROUPS, "gid", settings.field("gid"))
+            val entry = account(row)
+            record = entry
+            title = if (entry.type == "token") "API-токен" else entry.login
+            note = joinInfo(who, entry.label)
+            value = if (entry.verified == "Да") "Верифицирован" else ""
         }
         ReadSection.GROUPS -> {
-            note = joinInfo("#" + v("gid"), if (v("is_admin").yesNo() == "Да") "Администратор" else "Пользователь")
-            value = v("default_policy")
-            show("gid" to "ID", "default_policy" to "Политика по умолчанию")
-            row.objects("rules").forEach { rule ->
-                val methods = rule.optJSONArray("methods")
-                val verbs = methods?.let { (0 until it.length()).joinToString(", ") { k -> it.optString(k) } }.orEmpty()
-                add(rule.field("action"), joinInfo(rule.field("uri"), verbs))
-            }
+            val group = userGroup(row)
+            note = joinInfo("#${group.id}", if (group.admin) "Администратор" else "Пользователь", group.policy)
+            value = group.rules?.let { "Правила: ${it.size}" }.orEmpty()
         }
         ReadSection.PERSONAL -> {
+            record = personalRecord(row)
             title = who
             note = joinInfo("ID $id", v("created"))
-            val data = row.child("data")
-            mapOf("name" to "Имя", "full_name" to "Полное имя", "email" to "Email", "phone" to "Телефон",
-                "city" to "Город", "country" to "Страна", "company" to "Компания").forEach { (k, label) ->
-                add(label, data.field(k))
-            }
-            add("Дата создания", v("created"))
-            add("Полей в профиле", data.length().toString())
         }
         ReadSection.SERVICES -> {
             val us = v("user_service_id")
@@ -288,7 +273,8 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
         if (section != ReadSection.SERVICES) link(ReadSection.SERVICES, "user_id", owner.toString())
     }
     return ReadRow(title.ifBlank { "Запись #$id" }, note, value, fields, links, source, filter, owner, error, billing, record,
-        section == ReadSection.CATALOG && row.childTariffs().isNotEmpty(), server, task)
+        section == ReadSection.CATALOG && row.childTariffs().isNotEmpty(), server, task,
+        if (section == ReadSection.GROUPS) v("gid").toLongOrNull() else null)
 }
 
 private fun linkProviders(links: MutableList<Pair<String, ReadQuery>>) {

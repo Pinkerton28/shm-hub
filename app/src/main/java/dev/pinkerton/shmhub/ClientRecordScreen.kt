@@ -19,6 +19,8 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ClientRecordScreen(connection: ShmConnection, record: ClientRecord, open: Open, close: () -> Unit) {
     val title = when (record) {
+        is ProfileAccount -> "Аккаунт"
+        is PersonalRecord -> "Персональные данные"
         is ClientRecord.Bonus -> "Просмотр бонуса"
         is ClientRecord.Storage -> "Хранилище"
         is ClientRecord.Promo -> "Промокод #${record.code}"
@@ -26,6 +28,8 @@ internal fun ClientRecordScreen(connection: ShmConnection, record: ClientRecord,
     key(record) {
         HubOverlay(title, close, bottom = false, secure = true) {
             when (record) {
+                is ProfileAccount -> AccountDetails(record, open)
+                is PersonalRecord -> PersonalDetails(record, open)
                 is ClientRecord.Bonus -> BonusDetails(record, open)
                 is ClientRecord.Storage -> StorageDetails(record, connection, open)
                 is ClientRecord.Promo -> PromoDetails(record, connection, open)
@@ -218,4 +222,48 @@ private fun PromoUses(uses: List<PromoUse>, open: Open) {
             if (limit < uses.size) TextButton(onClick = { limit += 25 }) { Text("Показать еще") }
         }
     }
+}
+
+@Composable
+private fun AccountDetails(item: ProfileAccount, open: Open) {
+    RecordHeader(item.identifier, item.login.ifBlank { "Нет данных" })
+    Group {
+        OwnerRow("Пользователь", item.owner, open)
+        FieldRow("Тип", item.typeName)
+        FieldRow("Основной", if (item.primary) "Да" else "Нет")
+        item.verified?.let { FieldRow("Верифицирован", it) }
+        if (item.group != null) {
+            Item("Группа", value = "#${item.group}") { open("user-group:${item.group}") }
+        } else if (item.type in setOf("login","email","phone","token")) {
+            FieldRow("Группа", if (item.settings == null) "Нет данных" else "Не задана")
+        }
+        if (item.type == "token" || item.expires.startsWith("Действителен") || item.expires.startsWith("Истёк")) {
+            FieldRow("Срок действия", item.expires)
+        }
+    }
+    if (item.ips.isNotEmpty() || item.type in setOf("login","email","token")) {
+        Group {
+            Item("Разрешённые IP", item.ips.joinToString("\n").ifBlank {
+                if (item.settings == null) "Нет данных" else "Без ограничений"
+            })
+        }
+    }
+    Group { DocumentRow("Аккаунт", "Settings", item.settings) }
+    RelatedRecords(item.owner, open)
+}
+
+@Composable
+private fun PersonalDetails(item: PersonalRecord, open: Open) {
+    Group {
+        FieldRow("ID", item.id)
+        OwnerRow("Пользователь", item.owner, open)
+        FieldRow("Дата создания", item.created)
+    }
+    if (item.fields.isNotEmpty()) Group {
+        for ((key,value) in item.fields) {
+            if (value.length > 32) Item(key, value) else FieldRow(key, value)
+        }
+    }
+    Group { DocumentRow("Персональные данные", "Данные", item.document, item.syntax) }
+    RelatedRecords(item.owner, open)
 }

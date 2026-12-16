@@ -176,6 +176,7 @@ const val profilesPage = "Пользователи/Профили"
 
 fun panelSelection(page: String, panel: List<String>): String {
     val target = when {
+        page.startsWith("user-group:") -> ReadSection.GROUPS.route
         page.startsWith("queue:") -> ReadSection.QUEUES.route
         page.startsWith("task:") -> ReadSection.JOBS.route
         page.startsWith("archive:") -> ReadSection.ARCHIVE.route

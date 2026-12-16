@@ -9,9 +9,10 @@ internal enum class ReadSection(
     val paged: Boolean = true
 ) {
     ANALYTICS("Аналитика", Endpoint.ANALYTICS, paged = false),
-    ACCOUNTS(accountsPage, Endpoint.ACCOUNTS, mapOf("user_id" to "Пользователь", "login" to "Аккаунт")),
-    GROUPS("Пользователи/Группы", Endpoint.GROUPS, mapOf("gid" to "ID")),
-    PERSONAL("Пользователи/Персональные данные", Endpoint.PROFILES, userIdFields()),
+    ACCOUNTS(accountsPage, Endpoint.ACCOUNTS, mapOf("user_id" to "Пользователь", "login" to "Аккаунт", "type" to "Тип", "gid" to "Группа")),
+    GROUPS("Пользователи/Группы", Endpoint.GROUPS, mapOf("gid" to "ID", "name" to "Название",
+        "default_policy" to "Политика по умолчанию")),
+    PERSONAL("Пользователи/Персональные данные", Endpoint.PROFILES, userIdFields() + ("created" to "Дата создания")),
     SERVICES(servicesPage, Endpoint.SERVICES, mapOf("user_id" to "Пользователь",
         "user_service_id" to "ID", "service_id" to "ID услуги", "parent" to "Родитель")),
     WITHDRAWALS(withdrawalsPage, Endpoint.WITHDRAWALS, mapOf("user_id" to "Пользователь",
@@ -49,7 +50,7 @@ internal enum class ReadSection(
 
     val fullList get() = this == CATALOG || this == EVENTS
     val statuses: List<String> get() = when (this) {
-        SERVERS -> listOf("1", "0")
+        SERVERS, GROUPS -> listOf("1", "0")
         SERVER_GROUPS -> listOf("random", "by-one", "evenly")
         SERVICES -> listOf("ACTIVE", "BLOCK", "NOT PAID", "INIT", "PROGRESS", "ERROR", "REMOVED")
         JOBS -> currentStatusNames.keys.toList()
@@ -57,7 +58,7 @@ internal enum class ReadSection(
         else -> emptyList()
     }
 
-    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "name", "category", "method", "key", "title", "template_id", "kind", "host", "ip", "transport", "created", "executed", "delayed", "created_at", "finished_at") &&
+    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "type", "default_policy", "name", "category", "method", "key", "title", "template_id", "kind", "host", "ip", "transport", "created", "executed", "delayed", "created_at", "finished_at") &&
         !(this == TEMPLATES && field == "id")
 }
 
@@ -102,7 +103,8 @@ internal data class ReadQuery(
                 else if (section in listOf(ReadSection.JOBS, ReadSection.ARCHIVE) && field in setOf("name", "title"))
                     filter.put("event", JSONObject().put(field,
                         containsFilter(if (field == "name") value.uppercase() else value)))
-                else if (section == ReadSection.SERVERS && field in setOf("max_services", "key_id"))
+                else if ((section == ReadSection.SERVERS && field in setOf("max_services", "key_id")) ||
+                    (section == ReadSection.ACCOUNTS && field == "gid"))
                     filter.put("settings", JSONObject().put(field, value.toLong()))
                 else filter.put(field, if (section.numeric(field)) value else containsFilter(value))
             }
@@ -112,6 +114,7 @@ internal data class ReadQuery(
             }
             if (status.isNotEmpty()) {
                 val key = when (section) {
+                    ReadSection.GROUPS -> "is_admin"
                     ReadSection.SERVERS -> "enabled"
                     ReadSection.SERVER_GROUPS -> "type"
                     else -> "status"
@@ -158,7 +161,7 @@ internal data class ReadRow(
     val source: SourceRef? = null,
     val filter: String = "", val userId: Long? = null, val problem: Boolean = false,
     val billing: BillingTarget? = null, val record: ClientRecord? = null, val hasChildren: Boolean = false,
-    val server: ServerTarget? = null, val task: TaskTarget? = null
+    val server: ServerTarget? = null, val task: TaskTarget? = null, val groupId: Long? = null
 )
 
 internal data class ReadResult(

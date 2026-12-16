@@ -88,6 +88,8 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val service = BillingTarget.parse(origin)?.takeIf { it.kind == CardKind.SERVICE }
     val card = if (live) BillingTarget.parse(page) else null
     val task = if (live) TaskTarget.parse(page) else null
+    val accessId = if (live && page.startsWith("user-group:"))
+        page.substringAfter(':').toLongOrNull()?.takeIf { it > 0 } else null
     val server = if (live) ServerTarget.parse(page) else null
     val paths = remember { mutableMapOf<String, SectionNavigation>() }
     SideEffect { paths.keys.retainAll(history.split('|').toSet()) }
@@ -102,6 +104,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val back: () -> Unit = { history = history.substringBeforeLast('|', homePage) }
     BackHandler(hasBack, back)
     val title = when {
+        accessId != null -> "Группа #$accessId"
         task != null -> task.title
         server != null -> server.title
         card != null -> card.title
@@ -150,7 +153,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                     Modifier.clip(CircleShape).then(badge).background(colors.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                if (profile || owner != null || card != null || server != null || task != null) {
+                if (profile || owner != null || card != null || server != null || task != null || accessId != null) {
                     IconButton(onClick = { revision++ }, enabled = connection?.busy == false) {
                         Icon(Icons.Default.Refresh, "Обновить")
                     }
@@ -212,7 +215,8 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                 } else if (page == menuPage) {
                     HubMenu(open, connection?.server?.host, connect) { exit = true }
                 } else if (connection != null) {
-                    if (task != null) TaskScreen(connection, task, revision, open)
+                    if (accessId != null) UserGroupScreen(connection, accessId, revision)
+                    else if (task != null) TaskScreen(connection, task, revision, open)
                     else if (server != null) ServerScreen(connection, server, revision, open)
                     else if (card != null) BillingScreen(connection, card, revision, open)
                     else {

@@ -3,8 +3,6 @@ package dev.pinkerton.shmhub
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal class ProfileAccount(val label: String, val login: String)
-
 internal class UserProfile(
     val id: Long, val name: String, val login: String, val phone: String,
     val agent: Long?, val percent: String, val comment: String,
@@ -50,22 +48,6 @@ private fun JSONObject.detail(key: String) = if (isNull(key)) "" else optString(
 private fun JSONObject.money(key: String) = detail(key).asMoney().ifBlank { "Не указано" }
 private fun JSONObject.flag(key: String) = detail(key).yesNo().ifBlank { "Не указано" }
 
-private fun account(row: JSONObject): ProfileAccount {
-    val type = row.detail("type").lowercase()
-    val name = when (type) {
-        "email" -> "E-Mail"
-        "phone" -> "Телефон"
-        "login" -> "Логин"
-        "telegram" -> "Telegram"
-        "max" -> "Max"
-        "token" -> "Token"
-        else -> type.ifBlank { "Аккаунт" }
-    }
-    val suffix = if (row.flag("primary") == "Да") " · основной" else ""
-    val login = if (type in setOf("email", "phone", "login", "telegram", "max")) row.detail("login") else "Скрыто"
-    return ProfileAccount(name + suffix, login)
-}
-
 internal fun loadUserProfile(id: Long, get: (Endpoint, Map<String, String>) -> JSONObject): UserProfile {
     require(id > 0)
     val owner = JSONObject().put("user_id", id).toString()
@@ -81,7 +63,7 @@ internal fun loadUserProfile(id: Long, get: (Endpoint, Map<String, String>) -> J
     }.orEmpty()
     val accounts = try {
         get(Endpoint.ACCOUNTS, mapOf("filter" to owner, "limit" to "0")).optJSONArray("data")
-            ?.objects()?.filter { it.detail("user_id").toLongOrNull() == id }?.map(::account)
+            ?.objects()?.filter { it.detail("user_id").toLongOrNull() == id }?.map { account(it) }
     } catch (_: ConnectionIssue.Failure) { null }
     val settings = row.parsedSettings()
     val auto = settings?.child("auto_payments")

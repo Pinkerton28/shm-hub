@@ -58,6 +58,7 @@ private fun Amount(label: String, amount: String) {
 
 @Composable
 internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, open: Open) {
+    var account by remember(id, revision) { mutableStateOf<ProfileAccount?>(null) }
     var json by remember(id) { mutableStateOf(false) }
     fun related(route: String) = open("user:$id>$route")
     CardData(connection, id, revision, fetch = { it.profile(id) }) { user ->
@@ -74,8 +75,9 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
                     FieldRow("Логин", user.login)
                     FieldRow("ID", id.toString())
                     FieldRow("Телефон", user.phone)
-                    FieldRow("Группа", listOfNotNull(user.group.takeIf { it.isNotBlank() },
-                        user.groupId?.let { "#$it" }).joinToString(" · "))
+                    if (user.groupId != null && user.groupId > 0) {
+                        Item("Группа", joinInfo("#${user.groupId}", user.group)) { open("user-group:${user.groupId}") }
+                    } else FieldRow("Группа", user.group)
                     if (id != 1L) FieldRow("Заблокирован", user.blocked)
                     if (user.agent != null && user.agent != id) {
                         Item("ID агента", value = user.agent.toString()) { open("user:${user.agent}") }
@@ -108,7 +110,9 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
                     when {
                         user.accounts == null -> Item("Не удалось загрузить аккаунты")
                         user.accounts.isEmpty() -> Item("Нет аккаунтов")
-                        else -> user.accounts.forEach { entry -> FieldRow(entry.label, entry.login) }
+                        else -> user.accounts.forEach { entry ->
+                            Item(entry.label, entry.login) { account = entry }
+                        }
                     }
                     HorizontalDivider(color = colors.surfaceVariant)
                     Item("Аккаунты", icon = pageIcon(accountsPage)) { related(accountsPage) }
@@ -128,6 +132,12 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
                     }
                 }
             }
+        }
+        account?.let { selected ->
+            ClientRecordScreen(connection, selected, { route ->
+                account = null
+                if (route != "user:$id") open(route)
+            }) { account = null }
         }
         if (json && user.settings != null) {
             ReadOnlyCode("Пользователь #$id", "Настройки (JSON)", remember(user) { user.settings.lines() },
