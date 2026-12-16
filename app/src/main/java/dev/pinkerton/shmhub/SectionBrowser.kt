@@ -85,6 +85,7 @@ internal fun SectionBrowser(
     val current = navigation.current
     val query = current.query
     val section = query.section
+    var newCatalog by remember(current) { mutableStateOf<CardKind?>(null) }
     var creating by remember(current) { mutableStateOf(false) }
     var notice by remember(current) { mutableStateOf("") }
     var ordering by remember(query) { mutableStateOf(false) }
@@ -174,6 +175,11 @@ internal fun SectionBrowser(
                     HubTab(query.months == months, { load(query.copy(months = months)) }, { Text(label) })
                 }
             }
+        }
+        if (section == ReadSection.EVENTS || section == ReadSection.CATALOG && !query.archived) {
+            val event = section == ReadSection.EVENTS
+            TextButton(onClick = { newCatalog = if (event) CardKind.EVENT else CardKind.TARIFF },
+                enabled = !connection.busy) { Text(if (event) "Создание события" else "Новая услуга") }
         }
         createRecordTitle(section)?.let { title ->
             TextButton(onClick = { creating = true }, enabled = !connection.busy) { Text(title) }
@@ -297,6 +303,12 @@ internal fun SectionBrowser(
         current.record = null
         notice = message
         reload++
+    }
+    newCatalog?.let { kind ->
+        LiveCatalogForm(connection,kind,null,CatalogAction.CREATE,{ newCatalog = null }) {
+            newCatalog = null
+            changed(it)
+        }
     }
     if (creating) CreateRecord(connection,section,profileId,{ creating = false },::changed)
     if (notice.isNotBlank()) HubOverlay(section.title,{ notice = "" },bottom = true,secure = true) {

@@ -44,13 +44,16 @@ internal fun recordJson(text: String): Any {
 private fun String.validKey() = isNotBlank() && this == trim() && this !in setOf(".", "..", "0") &&
     codePointCount(0,length) <= 32 && none { it.isISOControl() || it == '/' || it == '\\' }
 
-internal sealed class RecordChange(val endpoint: Endpoint, val method: String) {
+internal sealed interface ReviewedChange {
+    val summary: Map<String,String>
+}
+
+internal sealed class RecordChange(val endpoint: Endpoint, val method: String) : ReviewedChange {
     private val sent = AtomicBoolean()
     fun claim() {
         if (!sent.compareAndSet(false,true)) throw ConnectionIssue.Failure("Запрос уже отправлен")
     }
     abstract val key: String
-    abstract val summary: Map<String,String>
     abstract fun body(current: JSONObject?): JSONObject?
     open val query: Map<String,String> = emptyMap()
 }

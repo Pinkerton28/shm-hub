@@ -25,6 +25,14 @@ internal fun initialQuery(section: ReadSection, owner: Long?, service: BillingTa
 
 @Composable
 internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, revision: Int, open: Open) {
+    var removed by remember(target) { mutableStateOf(false) }
+    if (removed) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Событие удалено")
+            TextButton(onClick = { open(eventsPage) }) { Text("События") }
+        }
+        return
+    }
     var editing by remember(target,revision) { mutableStateOf<LedgerAction?>(null) }
     var saved by remember(target,revision) { mutableIntStateOf(0) }
     var notice by remember(target,revision) { mutableStateOf("") }
@@ -65,6 +73,15 @@ internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, rev
                         if (target.kind == CardKind.TARIFF) Caption("Стоимость")
                         Text(card.amount, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold,
                             color = if (card.amount.startsWith("-")) colors.error else colors.onSurface)
+                    }
+                }
+            }
+            extra?.source?.let { origin ->
+                item {
+                    CatalogActions(connection,origin) { action,message ->
+                        notice = message
+                        if (action == CatalogAction.DELETE && target.kind == CardKind.EVENT) removed = true
+                        else saved++
                     }
                 }
             }

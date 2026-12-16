@@ -58,10 +58,10 @@ internal fun RecordActions(connection: ShmConnection, item: ClientRecord, file: 
 }
 
 @Composable
-private fun RecordForm(connection: ShmConnection, title: String, delete: Boolean, creating: Boolean,
-                       close: () -> Unit, done: (String) -> Unit, prepare: () -> RecordChange,
+internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolean, creating: Boolean,
+                       close: () -> Unit, done: (String) -> Unit, prepare: () -> ReviewedChange,
                        fields: @Composable () -> Unit) {
-    var review by remember { mutableStateOf<RecordChange?>(null) }
+    var review by remember { mutableStateOf<ReviewedChange?>(null) }
     var error by remember { mutableStateOf("") }
     var sent by remember { mutableStateOf(false) }
     val busy = connection.busy
@@ -89,12 +89,16 @@ private fun RecordForm(connection: ShmConnection, title: String, delete: Boolean
                     }
                 } else if (!sent && !connection.busy) {
                     sent = true
-                    connection.updateRecord(change,done)
+                    when (change) {
+                        is RecordChange -> connection.updateRecord(change,done)
+                        is CatalogChange -> connection.updateCatalog(change,done)
+                    }
                 }
             },Modifier.weight(1.3f),danger = delete,enabled = !busy) {
                 Text(when {
                     review == null -> "Проверить"
                     delete -> "Удалить"
+                    (review as? CatalogChange)?.action == CatalogAction.RESTORE -> "Восстановить"
                     creating -> "Создать"
                     else -> "Сохранить"
                 })
@@ -105,7 +109,9 @@ private fun RecordForm(connection: ShmConnection, title: String, delete: Boolean
         val change = review
         if (change == null) fields() else {
             Group { change.summary.forEach { (key,value) -> FieldRow(key,value) } }
-            if (delete) Text(if (change is PromoChange) "Удаление затронет и историю использования этого кода."
+            if (delete && change is CatalogChange) Text(if (change.kind == CardKind.EVENT)
+                "Событие будет удалено без возможности восстановления." else "Услуга перейдет в удаленные.",color = colors.error)
+            else if (delete) Text(if (change is PromoChange) "Удаление затронет и историю использования этого кода."
                 else "Это действие нельзя отменить.",color = colors.error)
             else if (change is StorageChange) Group {
                 DocumentRow(change.key,"Данные",change.content,if (change.json) "JSON" else "Текст")
@@ -115,7 +121,7 @@ private fun RecordForm(connection: ShmConnection, title: String, delete: Boolean
 }
 
 @Composable
-private fun ContentField(label: String, text: String, json: Boolean, change: (String) -> Unit) {
+internal fun ContentField(label: String, text: String, json: Boolean, change: (String) -> Unit) {
     var editing by remember { mutableStateOf(false) }
     Group { Item(label,text.take(140).ifBlank { "Ввести данные" }) { editing = true } }
     if (editing) RecordEditor(label,text,json,{ editing = false }) {

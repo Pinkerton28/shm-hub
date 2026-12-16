@@ -156,6 +156,17 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
 
+    private class CatalogWrite(val change: CatalogChange) : Write {
+        override val method = change.action.method
+    }
+
+    fun catalogGroups() = request(Endpoint.SERVER_GROUPS,mapOf("limit" to "0")).objects("data")
+        .map { ServerGroup(it.getInt("group_id"),it.field("name"),it.field("transport")) }
+
+    fun catalog() = CatalogGateway({ endpoint,params -> request(endpoint,params) }) { change,body ->
+        JSONObject(transfer(change.endpoint,change.query,body,update = CatalogWrite(change)).toString(Charsets.UTF_8))
+    }
+
     private class RecordWrite(val change: RecordChange) : Write {
         override val method = change.method
     }
@@ -238,7 +249,12 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is RecordWrite) {
+        if (update is CatalogWrite) {
+            val change = update.change
+            check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query)
+            check((body == null) == (update.method == "DELETE"))
+            if (update.method == "POST") check(body?.getLong(change.kind.field) == change.source?.id)
+        } else if (update is RecordWrite) {
             val change = update.change
             check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query)
             check((body == null) == (change.method == "DELETE"))
@@ -300,7 +316,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = update?.method ?: "GET"
 
             val status = conn.responseCode
-            if (update is RecordWrite && status in 400..599 && status != 401) {
+            if ((update is RecordWrite || update is CatalogWrite) && status in 400..599 && status != 401) {
                 if (status == 403) fail("Нет прав на это действие.")
                 fail("SHM не подтвердил операцию (HTTP $status). Обновите список перед повтором.")
             }

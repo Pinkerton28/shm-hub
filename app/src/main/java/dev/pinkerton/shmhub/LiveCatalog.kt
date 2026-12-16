@@ -7,7 +7,8 @@ internal class CatalogDetails(
     val flags: List<CardLine> = emptyList(),
     val children: List<ReadRow>? = emptyList(),
     val template: String = "",
-    val command: String = ""
+    val command: String = "",
+    val source: CatalogSource? = null
 )
 
 private fun JSONObject.rawField(key: String) = if (isNull(key)) "" else optString(key)
@@ -83,7 +84,7 @@ internal fun tariffCard(row: JSONObject, get: (Endpoint, Map<String, String>) ->
         catalogChildren(id, get(Endpoint.CATALOG_CHILDREN, mapOf("service_id" to id.toString())))
     } catch (_: ConnectionIssue.Failure) { null }
     return BillingCard(row.field("name").ifBlank { "Услуга #$id" }, row.field("cost").asMoney().ifBlank { "Нет данных" },
-        fields, links, row.maskedSettings("config"), CatalogDetails(flags, children))
+        fields, links, row.maskedSettings("config"), CatalogDetails(flags, children,source = CatalogSource(CardKind.TARIFF,row)))
 }
 
 internal fun eventLabel(code: String): String {
@@ -125,5 +126,5 @@ internal fun eventCard(row: JSONObject, get: (Endpoint, Map<String, String>) -> 
     if (settings.has("subject") || group?.field("transport").equals("mail", true))
         fields += CardLine("Тема письма", settings.rawField("subject").ifBlank { "Нет" })
     return BillingCard("Название", row.field("title").ifBlank { code }, fields, links, row.maskedSettings(),
-        CatalogDetails(template = template, command = if (mode == ActionMode.COMMAND) command else ""))
+        CatalogDetails(source = CatalogSource(CardKind.EVENT,row), template = template, command = if (mode == ActionMode.COMMAND) command else ""))
 }
