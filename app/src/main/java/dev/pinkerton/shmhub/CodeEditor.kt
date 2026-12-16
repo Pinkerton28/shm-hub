@@ -243,6 +243,14 @@ internal fun SourceViewer(title: String, ref: SourceRef, connection: ShmConnecti
     LaunchedEffect(attempt) {
         connection.loadSource(ref) { lines = if (it.isEmpty()) emptyList() else it.lines() }
     }
+    ReadOnlyCode(title, "Исходный код", lines, defaultSyntax, close, connection.error.takeUnless { connection.busy }) { attempt++ }
+}
+
+@Composable
+internal fun ReadOnlyCode(
+    title: String, subtitle: String, lines: List<String>?, syntax: String, close: () -> Unit,
+    error: String? = null, retry: () -> Unit = {}
+) {
     androidx.compose.ui.window.Dialog(
         onDismissRequest = close,
         properties = androidx.compose.ui.window.DialogProperties(
@@ -259,27 +267,27 @@ internal fun SourceViewer(title: String, ref: SourceRef, connection: ShmConnecti
                 Column(Modifier.weight(1f)) {
                     Text(title, color = codeText, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Исходный код", color = codeMuted, fontSize = 13.sp)
+                    Text(subtitle, color = codeMuted, fontSize = 13.sp)
                 }
                 Text("Только чтение", color = codeAccent, fontSize = 12.sp)
             }
             HorizontalDivider(color = codeMuted.copy(alpha = .2f))
             val content = lines
             when {
-                content == null && !connection.busy && connection.error.isNotBlank() -> {
-                    Text(connection.error, Modifier.padding(16.dp), color = codeText)
-                    TextButton(onClick = { attempt++ }) { Text("Повторить", color = codeAccent) }
+                content == null && !error.isNullOrBlank() -> {
+                    Text(error, Modifier.padding(16.dp), color = codeText)
+                    TextButton(onClick = retry) { Text("Повторить", color = codeAccent) }
                 }
                 content == null -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = codeAccent)
                 content.isEmpty() -> Text("Код пуст", Modifier.padding(16.dp), color = codeMuted)
-                else -> SourceLines(content)
+                else -> SourceLines(content, syntax)
             }
         }
     }
 }
 
 @Composable
-private fun SourceLines(lines: List<String>) {
+private fun SourceLines(lines: List<String>, syntax: String) {
     val digits = lines.size.toString().length.coerceAtLeast(2)
     val style = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 14.sp, lineHeight = 22.sp)
     androidx.compose.foundation.lazy.LazyColumn(
@@ -291,8 +299,8 @@ private fun SourceLines(lines: List<String>) {
             Row(Modifier.fillMaxWidth()) {
                 Text((index + 1).toString().padStart(digits), color = codeMuted, style = style)
                 Spacer(Modifier.width(14.dp))
-                val styled = remember(line) {
-                    if (line.length > 4096) AnnotatedString(line) else highlight(line, defaultSyntax)
+                val styled = remember(line, syntax) {
+                    if (line.length > 4096) AnnotatedString(line) else highlight(line, syntax)
                 }
                 Text(styled, color = codeText, style = style, modifier = Modifier.weight(1f))
             }

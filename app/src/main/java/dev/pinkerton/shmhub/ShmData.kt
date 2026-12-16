@@ -69,17 +69,26 @@ internal fun HubMenu(open: Open, host: String?, connect: () -> Unit, exit: () ->
 @Composable
 internal fun ShmData(
     connection: ShmConnection, route: String, open: Open,
-    searchRequested: Boolean, onFocused: () -> Unit
+    searchRequested: Boolean, owner: Long?, revision: Int, onFocused: () -> Unit
 ) {
+    if (route.startsWith("user:")) {
+        val id = route.substringAfter(':').toLongOrNull() ?: return
+        ProfileScreen(connection, id, revision, open)
+        return
+    }
     val remote = remoteSection(route)
     if (remote != null) {
-        SectionBrowser(connection, remote, open, searchRequested, onFocused)
+        if (owner == null) SectionBrowser(connection, remote, open, searchRequested, onFocused)
+        else key(owner, revision) {
+            SectionBrowser(connection, remote, open, false, onFocused, owner)
+        }
         return
     }
     val page = readPage(route) ?: return
     var payment by remember { mutableStateOf<ShmPayment?>(null) }
-    var selectedUser by remember { mutableStateOf<ShmUser?>(null) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    if (owner != null && page == ReadPage.PAYMENTS) {
+        ProfilePayments(connection, owner, revision) { payment = it }
+    } else Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         if (connection.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (connection.error.isNotEmpty()) {
             Text(connection.error, Modifier.padding(vertical = 10.dp), color = colors.error)
@@ -130,29 +139,7 @@ internal fun ShmData(
                 Spacer(Modifier.height(18.dp))
             }
         } else {
-            LiveList(connection, page, searchRequested, onFocused, open, { selectedUser = it }, { payment = it })
-        }
-    }
-    selectedUser?.let { user ->
-        HubOverlay("Пользователь #${user.id}", { selectedUser = null }, true) {
-            Group {
-                Item("Полное имя", user.name.ifBlank { "Не указано" })
-                Item("Баланс", value = user.balance?.rubles().orEmpty())
-                Item("Заблокирован", value = if (user.blocked) "Да" else "Нет")
-                for (target in listOf(ReadSection.ACCOUNTS, ReadSection.PERSONAL, ReadSection.SERVICES,
-                    ReadSection.WITHDRAWALS, ReadSection.BONUSES, ReadSection.STORAGE)) {
-                    Item(target.title, icon = pageIcon(target.route)) {
-                        selectedUser = null
-                        connection.navigateTo(ReadQuery(target, "user_id", user.id.toString()))
-                        open(target.route)
-                    }
-                }
-                Item("Платежи", icon = pageIcon(payPage)) {
-                    selectedUser = null
-                    connection.filterPayments(user.id)
-                    open(payPage)
-                }
-            }
+            LiveList(connection, page, searchRequested, onFocused, open, { open("user:${it.id}") }, { payment = it })
         }
     }
     payment?.let { row ->
@@ -161,13 +148,11 @@ internal fun ShmData(
                 Item("ID", value = row.id.toString())
                 Item("Пользователь", value = row.user.toString()) {
                     payment = null
-                    connection.filterUser(row.user)
-                    open(usersPage)
+                    open("user:${row.user}")
                 }
                 Item("Списания пользователя") {
                     payment = null
-                    connection.navigateTo(ReadQuery(ReadSection.WITHDRAWALS, "user_id", row.user.toString()))
-                    open(withdrawalsPage)
+                    open("user:${row.user}>$withdrawalsPage")
                 }
                 Item("Сумма", value = row.amount.rubles())
                 Item("Плат. система", row.system)
@@ -178,7 +163,7 @@ internal fun ShmData(
 }
 
 @Composable
-private fun LivePayment(p: ShmPayment, select: () -> Unit) {
+internal fun LivePayment(p: ShmPayment, select: () -> Unit) {
     Item("Пользователь #${p.user}", "ID ${p.id} · ${p.date}\n${p.system}",
         p.amount.rubles(), error = p.amount.signum() < 0, onClick = select)
 }

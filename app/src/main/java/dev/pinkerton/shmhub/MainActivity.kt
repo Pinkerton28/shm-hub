@@ -80,7 +80,11 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     var history by rememberSaveable { mutableStateOf(homePage) }
     var searchRequested by remember { mutableStateOf(false) }
     val savedPages = rememberSaveableStateHolder()
-    val page = history.substringAfterLast('|')
+    val screen = history.substringAfterLast('|')
+    val page = if (live) screen.substringAfter('>') else screen
+    val owner = if (live && '>' in screen) screen.substringBefore('>').removePrefix("user:").toLongOrNull() else null
+    val profile = live && page.startsWith("user:")
+    var revision by remember(screen) { mutableIntStateOf(0) }
     val hasBack = history.contains('|')
     val open: Open = { target ->
         val path = history.split('|')
@@ -133,7 +137,11 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                     Modifier.clip(CircleShape).then(badge).background(colors.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                IconButton(onClick = {
+                if (profile || owner != null) {
+                    IconButton(onClick = { revision++ }, enabled = connection?.busy == false) {
+                        Icon(Icons.Default.Refresh, "Обновить")
+                    }
+                } else IconButton(onClick = {
                     if (page == menuPage) open(panelPage)
                     else {
                         searchRequested = true
@@ -184,14 +192,14 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
         }
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
-            savedPages.SaveableStateProvider(if (live) "live:$page" else "demo:${demo.cloud.user}:$page") {
+            savedPages.SaveableStateProvider(if (live) "live:$screen" else "demo:${demo.cloud.user}:$page") {
                 if (page == panelPage) Panel(panel) { next ->
                     panel = next
                     prefs.edit { putString("panel", next.joinToString("|")) }
                 } else if (page == menuPage) {
                     HubMenu(open, connection?.server?.host, connect) { exit = true }
                 } else if (connection != null) {
-                    ShmData(connection, page, open, searchRequested) { searchRequested = false }
+                    ShmData(connection, page, open, searchRequested, owner, revision) { searchRequested = false }
                 } else Pages(page, open, searchRequested) { searchRequested = false }
             }
         }

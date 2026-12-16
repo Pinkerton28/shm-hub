@@ -173,6 +173,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
 
     fun source(ref: SourceRef) = fetchSource(ref) { endpoint, params -> request(endpoint, params) }
 
+    fun profile(id: Long) = loadUserProfile(id) { endpoint, params -> request(endpoint, params) }
+
     fun browse(query: ReadQuery): ReadResult {
         val response = request(query.section.endpoint, query.parameters())
         return readResponse(query, response)

@@ -131,7 +131,6 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     }
 
     private fun clearData() {
-        requestedSection = null
         overview = null
         payments = null
         users = null
@@ -335,15 +334,6 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
-    var requestedSection by mutableStateOf<ReadQuery?>(null)
-        private set
-
-    fun navigateTo(query: ReadQuery) {
-        requestedSection = query
-    }
-
-    fun acceptRequest() { requestedSection = null }
-
     fun loadSource(ref: SourceRef, loaded: (String) -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)
@@ -362,17 +352,13 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun filterUser(id: Long) {
-        if (busy) return
-        userSearch = id.toString()
-        refresh(ReadPage.USERS)
-    }
-
-    fun filterPayments(owner: Long) {
-        if (busy) return
-        paySearch = owner.toString()
-        byUser = true
-        refresh(ReadPage.PAYMENTS)
+    fun <T> readCard(fetch: (ShmApi) -> T, loaded: (T) -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            val result = withContext(Dispatchers.IO) { fetch(api) }
+            loaded(result)
+        }
     }
 
     fun resetFilter(tab: ReadPage) {

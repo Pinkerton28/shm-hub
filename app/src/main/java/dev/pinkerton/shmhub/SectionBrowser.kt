@@ -74,11 +74,11 @@ private fun SectionTabs(root: ReadSection, section: ReadSection, open: Open, rep
 @Composable
 internal fun SectionBrowser(
     connection: ShmConnection, root: ReadSection, open: Open,
-    searchRequested: Boolean, onFocused: () -> Unit
+    searchRequested: Boolean, onFocused: () -> Unit, profileId: Long? = null
 ) {
-    val requested = connection.requestedSection?.takeIf { it.section == root }
-    val navigation = remember(root) {
-        if (root == ReadSection.TEMPLATES) connection.library else SectionNavigation(requested ?: ReadQuery(root))
+    val initial = profileId?.let { ReadQuery(root, "user_id", it.toString()) }
+    val navigation = remember(root, profileId) {
+        if (root == ReadSection.TEMPLATES) connection.library else SectionNavigation(initial ?: ReadQuery(root))
     }
     val stack = navigation.stack
     val current = navigation.current
@@ -105,12 +105,6 @@ internal fun SectionBrowser(
         navigation.back()
     }
     BackHandler(stack.isNotEmpty() && selected == null, ::previous)
-    LaunchedEffect(requested) {
-        if (requested != null) {
-            navigation.open(requested, false)
-            connection.acceptRequest()
-        }
-    }
     LaunchedEffect(query, reload) {
         snapshotFlow { connection.busy }.first { !it }
         val destination = query
@@ -153,6 +147,8 @@ internal fun SectionBrowser(
                 Text(stack.last().query.section.title)
             }
             Text(section.title, style = MaterialTheme.typography.titleLarge)
+        } else if (profileId != null) {
+            Label("Пользователь #$profileId")
         } else SectionTabs(root, section, open) { load(it) }
 
         if (section == ReadSection.ANALYTICS) {
@@ -168,34 +164,36 @@ internal fun SectionBrowser(
                 HubTab(query.archived, { load(ReadQuery(section, archived = true)) }, { Text("Удалена") })
             }
         }
-        if (section.filters.size > 1) {
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                section.filters.forEach { (key, title) ->
-                    HubTab(field == key, {
-                        if (section.numeric(key) && term.any { !it.isDigit() }) current.changeTerm("")
-                        field = key
-                        search()
-                    }, { Text(title) })
+        if (profileId == null || stack.isNotEmpty()) {
+            if (section.filters.size > 1) {
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    section.filters.forEach { (key, title) ->
+                        HubTab(field == key, {
+                            if (section.numeric(key) && term.any { !it.isDigit() }) current.changeTerm("")
+                            field = key
+                            search()
+                        }, { Text(title) })
+                    }
                 }
             }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                HubField(term, { input ->
-                    val value = if (numeric) input.trim().removePrefix("#") else input
-                    if (value.length <= 128 && (!numeric || value.isEmpty() || value.toLongOrNull() != null &&
-                            value.all { it in '0'..'9' })) current.changeTerm(value)
-                }, modifier = Modifier.focusRequester(requester),
-                    placeholder = { Text(section.filters[field] ?: "Фильтр...") },
-                    leadingIcon = { IconButton(onClick = ::search) { Icon(Icons.Default.Search, "Искать") } },
-                    trailingIcon = if (term.isEmpty()) null else {
-                        { IconButton(onClick = { current.changeTerm(""); search() }) { Icon(Icons.Default.Close, "Очистить") } }
-                    }, keyboardOptions = KeyboardOptions(
-                        keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
-                        imeAction = ImeAction.Search, autoCorrectEnabled = false
-                    ), keyboardActions = KeyboardActions(onSearch = { search() }))
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    HubField(term, { input ->
+                        val value = if (numeric) input.trim().removePrefix("#") else input
+                        if (value.length <= 128 && (!numeric || value.isEmpty() || value.toLongOrNull() != null &&
+                                value.all { it in '0'..'9' })) current.changeTerm(value)
+                    }, modifier = Modifier.focusRequester(requester),
+                        placeholder = { Text(section.filters[field] ?: "Фильтр...") },
+                        leadingIcon = { IconButton(onClick = ::search) { Icon(Icons.Default.Search, "Искать") } },
+                        trailingIcon = if (term.isEmpty()) null else {
+                            { IconButton(onClick = { current.changeTerm(""); search() }) { Icon(Icons.Default.Close, "Очистить") } }
+                        }, keyboardOptions = KeyboardOptions(
+                            keyboardType = if (numeric) KeyboardType.Number else KeyboardType.Text,
+                            imeAction = ImeAction.Search, autoCorrectEnabled = false
+                        ), keyboardActions = KeyboardActions(onSearch = { search() }))
+                }
+                IconButton(onClick = { load(query) }, enabled = !loading) { Icon(Icons.Default.Refresh, "Обновить") }
             }
-            IconButton(onClick = { load(query) }, enabled = !loading) { Icon(Icons.Default.Refresh, "Обновить") }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (!loading && data == null) {
@@ -273,13 +271,11 @@ internal fun SectionBrowser(
                 row.userId?.takeIf { it > 0 }?.let { owner ->
                     Item("Пользователь #$owner", icon = pageIcon(usersPage)) {
                         selected = null
-                        connection.filterUser(owner)
-                        open(profilesPage)
+                        open("user:$owner")
                     }
                     Item("Платежи", icon = pageIcon(payPage)) {
                         selected = null
-                        connection.filterPayments(owner)
-                        open(payPage)
+                        open("user:$owner>$payPage")
                     }
                 }
             }

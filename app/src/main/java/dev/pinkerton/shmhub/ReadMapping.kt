@@ -52,6 +52,10 @@ internal fun readResponse(query: ReadQuery, reply: JSONObject): ReadResult {
     if (!section.paged && section != ReadSection.TEMPLATES) return cloudRows(query, obj, array)
     val raw = array ?: throw ConnectionIssue.Failure("SHM не вернул список")
     val rows = raw.objects().map { sectionRow(section, it) }
+    if (query.field == "user_id" && query.value.isNotEmpty() &&
+        rows.any { it.userId != query.value.toLongOrNull() }) {
+        throw ConnectionIssue.Failure("SHM вернул записи другого пользователя")
+    }
     return ReadResult(rows, reply.optInt("items", query.offset + rows.size))
 }
 
