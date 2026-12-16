@@ -45,6 +45,9 @@ internal enum class Endpoint(val path: String) {
     ARCHIVE("admin/spool/history"),
     TEMPLATES("admin/template"),
     CONFIG("admin/config"),
+    OTP_STATUS("user/otp"),
+    PASSKEYS("user/passkey"),
+    PASSWORD_STATUS("user/password-auth"),
     LOGS("admin/logs/api"),
     ANALYTICS("admin/analytics"),
     TOPOLOGY("admin/topology"),
@@ -209,6 +212,11 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     fun childPlans(id: Long): List<ReadRow> {
         require(id > 0)
         return catalogChildren(id, request(Endpoint.CATALOG_CHILDREN, mapOf("service_id" to id.toString())))
+    }
+
+    fun configuration(tab: SettingsTab): List<SettingsBlock> {
+        val response = request(Endpoint.CONFIG, mapOf("limit" to "0"))
+        return settingsBlocks(tab, response) { endpoint, query -> request(endpoint, query) }
     }
 
     fun accessGroup(id: Long): AccessGroup = loadAccessGroup(id) { endpoint, query -> request(endpoint, query) }

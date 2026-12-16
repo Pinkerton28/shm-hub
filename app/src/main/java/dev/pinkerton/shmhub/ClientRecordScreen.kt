@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun ClientRecordScreen(connection: ShmConnection, record: ClientRecord, open: Open, close: () -> Unit) {
     val title = when (record) {
+        is ApiLog -> "Запись лога"
         is ProfileAccount -> "Аккаунт"
         is PersonalRecord -> "Персональные данные"
         is ClientRecord.Bonus -> "Просмотр бонуса"
@@ -28,6 +29,7 @@ internal fun ClientRecordScreen(connection: ShmConnection, record: ClientRecord,
     key(record) {
         HubOverlay(title, close, bottom = false, secure = true) {
             when (record) {
+                is ApiLog -> LogDetails(record, open)
                 is ProfileAccount -> AccountDetails(record, open)
                 is PersonalRecord -> PersonalDetails(record, open)
                 is ClientRecord.Bonus -> BonusDetails(record, open)
@@ -50,13 +52,13 @@ private fun RecordHeader(label: String, text: String, negative: Boolean = false)
 }
 
 @Composable
-private fun OwnerRow(title: String, id: Long?, open: Open) {
+internal fun OwnerRow(title: String, id: Long?, open: Open) {
     if (id == null) FieldRow(title, "Нет")
     else Item(title, value = "#$id", icon = pageIcon(usersPage)) { open("user:$id") }
 }
 
 @Composable
-private fun DocumentRow(title: String, label: String, text: String?, syntax: String = "JSON") {
+internal fun DocumentRow(title: String, label: String, text: String?, syntax: String = "JSON") {
     var viewing by remember { mutableStateOf(false) }
     if (text.isNullOrBlank()) {
         FieldRow(label, "Нет данных")

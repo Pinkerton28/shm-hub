@@ -1,0 +1,201 @@
+package dev.pinkerton.shmhub
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRequested: Boolean, onFocused: () -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(SettingsTab.GENERAL) }
+    var revision by remember { mutableIntStateOf(0) }
+    var picker by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
+    val focus = LocalFocusManager.current
+    val requester = remember { FocusRequester() }
+    fun select(next: SettingsTab) {
+        focus.clearFocus()
+        if (next == SettingsTab.PAYMENTS) open(ReadSection.PROVIDERS.route)
+        else if (next != tab) {
+            tab = next
+            query = ""
+            search = false
+        }
+    }
+    LaunchedEffect(searchRequested) {
+        if (searchRequested) {
+            search = true
+            onFocused()
+        }
+    }
+    LaunchedEffect(search) { if (search) requester.requestFocus() }
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        SectionTabs(ReadSection.CONFIG, ReadSection.CONFIG, open) {}
+        HorizontalDivider(color = colors.surfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = { picker = true }) { Icon(Icons.AutoMirrored.Filled.List, "Разделы конфигурации") }
+            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                for (entry in SettingsTab.entries) {
+                    val locator = remember(entry) { BringIntoViewRequester() }
+                    if (entry == tab) LaunchedEffect(tab) { locator.bringIntoView() }
+                    Box(Modifier.bringIntoViewRequester(locator)) {
+                        HubTab(entry == tab, { select(entry) }, { Text(entry.title) })
+                    }
+                }
+            }
+            IconButton(onClick = { revision++ }, enabled = !connection.busy) {
+                Icon(Icons.Default.Refresh, "Обновить")
+            }
+        }
+        if (search || tab == SettingsTab.ALL) {
+            HubField(query, { query = it.take(128) }, Modifier.focusRequester(requester),
+                placeholder = { Text(if (tab == SettingsTab.ALL) "Ключ" else "Поиск в разделе") },
+                trailingIcon = { IconButton(onClick = {
+                    query = ""
+                    search = false
+                    focus.clearFocus()
+                }) { Icon(Icons.Default.Close,"Очистить") } })
+        }
+        key(tab) {
+            CardData(connection, tab.ordinal.toLong(), revision, fetch = { it.configuration(tab) }) { data ->
+                val term = query.trim()
+                val filtered = data.filter { section ->
+                    section.title.contains(term,true) || section.items.any {
+                        it.label.contains(term,true) || it.value.contains(term,true)
+                    }
+                }
+                key(term) {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 26.dp)) {
+                        if (tab == SettingsTab.BOTS) item { Caption("Статус вебхука по данным SHM") }
+                        if (tab == SettingsTab.ALL) item { Caption("Показано: ${filtered.size}") }
+                        if (filtered.isEmpty()) item { Item("Нет данных") }
+                        items(filtered) { section ->
+                            SettingsSection(section, open, connection)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (picker) ChoiceSheet("Конфигурация", tab, SettingsTab.entries, { it.title },
+        { picker = false }) { select(it) }
+}
+
+@Composable
+private fun SettingsSection(section: SettingsBlock, open: Open, connection: ShmConnection) {
+    var source by remember(section) { mutableStateOf<String?>(null) }
+    var document by remember(section) { mutableStateOf<Setting?>(null) }
+    val json = section.json
+    if (json != null) {
+        Item(section.title, if (json == "Скрыто") "Значение скрыто" else "JSON") {
+            document = Setting("Значение",json)
+        }
+        HorizontalDivider(color = colors.surfaceVariant)
+    } else {
+        Label(section.title)
+        Group {
+            for ((index, field) in section.items.withIndex()) {
+                if (index > 0) HorizontalDivider(color = colors.surfaceVariant)
+                when {
+                    field.route != null -> Item(field.label,field.value) { open(field.route) }
+                    field.template && field.value.isNotBlank() ->
+                        Item(field.label,field.value,icon = pageIcon(libraryPage)) { source = field.value }
+                    field.value.length > 120 || field.label.startsWith("Текст письма") && field.value.isNotBlank() ->
+                        Item(field.label, field.value.take(110) + if (field.value.length > 110) "…" else "") { document = field }
+                    field.label.length > 22 || field.value.length > 22 -> Item(field.label,field.value.ifBlank { "Не задано" })
+                    else -> FieldRow(field.label,field.value.ifBlank { "Не задано" })
+                }
+            }
+        }
+    }
+    source?.let { SourceViewer(it, SourceRef.Local(it), connection) { source = null } }
+    document?.let { doc ->
+        val language = if (json != null) "JSON" else if (doc.label.startsWith("Текст письма")) defaultSyntax else "Текст"
+        ReadOnlyCode(section.title,doc.label,remember(doc) { doc.value.lines() },language,{ document = null })
+    }
+}
+
+@Composable
+internal fun LogStatistics(stats: List<Pair<String,String>>) {
+    var expanded by remember { mutableStateOf(false) }
+    Surface(shape = RoundedCornerShape(14.dp), color = colors.surfaceVariant) {
+        Row(Modifier.fillMaxWidth().clickable { expanded = true }.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            for ((label,value) in listOf(stats.first(),stats.last())) {
+                Column(Modifier.weight(1f)) {
+                    Text(label, fontSize = 12.sp, color = colors.onSurfaceVariant)
+                    Text(value, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Icon(Icons.Default.KeyboardArrowDown, "Статистика запросов")
+        }
+    }
+    if (expanded) HubOverlay("Логи API", { expanded = false }, true, secure = true) {
+        FieldRow(stats.first().first,stats.first().second)
+        Label("На этой странице")
+        Group {
+            for ((label,value) in stats.drop(1)) {
+                if (value.length > 18) Item(label,value) else FieldRow(label,value)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LogDetails(entry: ApiLog, open: Open) {
+    val context = LocalContext.current
+    var notice by remember { mutableStateOf("") }
+    Label("Запрос")
+    Group {
+        FieldRow("Метод",entry.method)
+        FieldRow("Код ответа",entry.code)
+        FieldRow("Время ответа",entry.time)
+        FieldRow("Дата",entry.date)
+        Item("URL",entry.route)
+        if (entry.description.isNotBlank()) Item("Описание",entry.description)
+    }
+    Label("Контекст")
+    Group {
+        FieldRow("IP",entry.ip)
+        OwnerRow("Пользователь", entry.owner, open)
+    }
+    if (entry.documents.isNotEmpty()) {
+        Label("Данные")
+        Group {
+            for ((label,body) in entry.documents) {
+                val syntax = if (body.startsWith("{") || body.startsWith("[")) "JSON" else "Текст"
+                DocumentRow("Запись лога", label, body, syntax)
+            }
+        }
+    }
+    HubAction(onClick = {
+        notice = runCatching {
+            context.getSystemService(ClipboardManager::class.java)
+                .setPrimaryClip(ClipData.newPlainText("Запись лога",entry.copyText()))
+            "Скопировано"
+        }.getOrDefault("Ошибка копирования")
+    }, modifier = Modifier.fillMaxWidth(), secondary = true) { Text("Скопировать") }
+    if (notice.isNotBlank()) Caption(notice)
+}

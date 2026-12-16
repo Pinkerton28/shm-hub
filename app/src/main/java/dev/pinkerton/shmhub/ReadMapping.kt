@@ -64,7 +64,8 @@ internal fun readResponse(query: ReadQuery, reply: JSONObject, groups: Map<Strin
     if (query.field == "user_service_id" && query.value.isNotBlank() &&
         raw.objects().any { it.field("user_service_id").ifBlank { it.child("settings").field("user_service_id") } != query.value })
         throw ConnectionIssue.Failure("Услуга пользователя не совпадает")
-    return ReadResult(rows, reply.optInt("items", query.offset + rows.size))
+    val total = reply.optInt("items", query.offset + rows.size)
+    return ReadResult(rows, total, statistics = if (section == ReadSection.LOGS) logStats(raw,total) else emptyList())
 }
 
 private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String, JSONObject>): ReadRow {
@@ -258,13 +259,12 @@ private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String
             if (title == "pay_systems") linkProviders(links)
         }
         ReadSection.LOGS -> {
-            val route = v("url").substringBefore('?').substringBefore('#')
-            val safe = Endpoint.entries.firstOrNull { route == "/shm/v1/" + it.path || route == "/" + it.path }
-            title = joinInfo(v("method"), safe?.path ?: "Запрос API")
-            value = v("response_code")
-            note = joinInfo(v("date"), who)
+            val log = row.apiLog()
+            record = log
+            title = joinInfo(log.method, log.route.ifBlank { "Запрос API" })
+            value = log.code
+            note = joinInfo(log.date, who, log.time)
             error = (value.toIntOrNull() ?: 0) >= 400
-            show("method" to "Метод", "response_code" to "Код", "duration" to "Время (мс)", "date" to "Дата")
         }
         else -> error("Раздел требует специальной обработки")
     }

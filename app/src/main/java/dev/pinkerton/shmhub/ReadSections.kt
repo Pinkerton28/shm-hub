@@ -35,7 +35,9 @@ internal enum class ReadSection(
     ARCHIVE("Задачи/Архив задач", Endpoint.ARCHIVE, taskFields() + ("spool_id" to "spool_id")),
     TEMPLATES(libraryPage, Endpoint.TEMPLATES, mapOf("id" to "Название шаблона"), paged = false),
     CONFIG("Настройки/Конфигурация", Endpoint.CONFIG, mapOf("key" to "Ключ")),
-    LOGS("Настройки/Логи API", Endpoint.LOGS, mapOf("user_id" to "Пользователь", "response_code" to "Код", "method" to "Метод")),
+    LOGS("Настройки/Логи API", Endpoint.LOGS, mapOf("user_id" to "Пользователь", "response_code" to "Код",
+        "method" to "Метод", "url" to "URL", "date" to "Дата", "ip" to "IP", "descr" to "Описание",
+        "duration" to "Время (мс)", "response_error" to "Ошибка")),
     TOPOLOGY("Топология", Endpoint.TOPOLOGY, paged = false),
     CLOUD(cloudPage, Endpoint.CLOUD, paged = false),
     SUBSCRIPTION("SHM Cloud/Подписка", Endpoint.SUBSCRIPTION, paged = false),
@@ -58,7 +60,7 @@ internal enum class ReadSection(
         else -> emptyList()
     }
 
-    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "type", "default_policy", "name", "category", "method", "key", "title", "template_id", "kind", "host", "ip", "transport", "created", "executed", "delayed", "created_at", "finished_at") &&
+    fun numeric(field: String) = !(this == PROMO && field == "id") && field !in setOf("login", "type", "default_policy", "name", "category", "method", "key", "title", "template_id", "kind", "host", "ip", "transport", "created", "executed", "delayed", "created_at", "finished_at", "url", "date", "descr", "response_error") &&
         !(this == TEMPLATES && field == "id")
 }
 
@@ -125,6 +127,10 @@ internal data class ReadQuery(
             if (filter.length() > 0) put("filter", filter.toString())
         }
         when (section) {
+            ReadSection.LOGS -> {
+                put("sort_field", "date")
+                put("sort_direction", "desc")
+            }
             ReadSection.TEMPLATES -> {
                 require(field == "id" && offset == 0)
                 put("limit", "0")
@@ -166,7 +172,8 @@ internal data class ReadRow(
 
 internal data class ReadResult(
     val rows: List<ReadRow>, val total: Int = rows.size,
-    val cursor: String = "", val hint: String = "", val counts: Map<String, Long> = emptyMap()
+    val cursor: String = "", val hint: String = "", val counts: Map<String, Long> = emptyMap(),
+    val statistics: List<Pair<String,String>> = emptyList()
 )
 
 internal fun searchPattern(text: String): String = buildString {

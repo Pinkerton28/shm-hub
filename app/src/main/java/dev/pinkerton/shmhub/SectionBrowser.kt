@@ -43,7 +43,7 @@ private val cloudViews = listOf(ReadSection.CLOUD, ReadSection.SUBSCRIPTION, Rea
 private val periods = listOf(-1 to "Текущий месяц", 1 to "1 месяц", 3 to "3 месяца", 6 to "6 месяцев", 12 to "12 месяцев")
 
 @Composable
-private fun SectionTabs(root: ReadSection, section: ReadSection, open: Open, replace: (ReadQuery) -> Unit) {
+internal fun SectionTabs(root: ReadSection, section: ReadSection, open: Open, replace: (ReadQuery) -> Unit) {
     val group = sections.find { root.route.startsWith(it.title + "/") }
     val localTabs = when (root) {
         in cloudLibrary -> cloudLibrary
@@ -76,6 +76,10 @@ internal fun SectionBrowser(
     connection: ShmConnection, root: ReadSection, open: Open,
     searchRequested: Boolean, onFocused: () -> Unit, profileId: Long?, path: SectionNavigation?
 ) {
+    if (root == ReadSection.CONFIG) {
+        ConfigurationScreen(connection, open, searchRequested, onFocused)
+        return
+    }
     val navigation = path ?: connection.library
     val stack = navigation.stack
     val current = navigation.current
@@ -214,6 +218,7 @@ internal fun SectionBrowser(
             TextButton(onClick = { open(libraryPage) }) { Text("Библиотека шаблонов") }
         }
         if (data != null) {
+            if (data.statistics.isNotEmpty()) LogStatistics(data.statistics)
             if (data.hint.isNotBlank()) Caption(data.hint)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 val count = data.rows.size
