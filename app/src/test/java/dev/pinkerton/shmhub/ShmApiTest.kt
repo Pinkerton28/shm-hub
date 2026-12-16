@@ -59,7 +59,9 @@ class ShmApiTest {
         assertEquals("$adminOrigin/shm/v1/admin/transport/ssh/test",endpointUrl(admin,Endpoint.SSH_TEST))
         assertEquals("$adminOrigin/shm/v1/admin/transport/ssh/init",endpointUrl(admin,Endpoint.SSH_INIT))
         assertEquals("$adminOrigin/shm/v1/admin/server/identity/generate",endpointUrl(admin,Endpoint.GENERATE_KEY))
-        val publicAndBase = setOf("admin/mail_test.cgi","admin/transport/ssh/test",
+        val publicAndBase = setOf("admin/spool/manual/pause","admin/spool/manual/resume",
+            "admin/spool/manual/retry","admin/spool/manual/success","admin/spool/queues/pause",
+            "admin/spool/queues/resume","admin/spool/queues/delete","admin/mail_test.cgi","admin/transport/ssh/test",
             "admin/transport/ssh/init","admin/server/identity/generate",
             "system/admin/auth", "user/auth", "user/auth/passkey", "admin/user", "admin/user/search",
             "admin/user/pay", "admin/user/service/statuses", "admin/cloud/template/import", "admin/user/service/spool", "admin/service/children",

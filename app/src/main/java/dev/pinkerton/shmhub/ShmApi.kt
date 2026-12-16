@@ -48,6 +48,13 @@ internal enum class Endpoint(val path: String) {
     IDENTITIES("admin/server/identity"),
     QUEUES("admin/spool/queues"),
     JOBS("admin/spool"),
+    JOB_PAUSE("admin/spool/manual/pause"),
+    JOB_RESUME("admin/spool/manual/resume"),
+    JOB_RETRY("admin/spool/manual/retry"),
+    JOB_SUCCESS("admin/spool/manual/success"),
+    QUEUE_PAUSE("admin/spool/queues/pause"),
+    QUEUE_RESUME("admin/spool/queues/resume"),
+    QUEUE_DELETE("admin/spool/queues/delete"),
     JOB_STATUSES("admin/spool/statuses"),
     SSH_TEST("admin/transport/ssh/test"),
     SSH_INIT("admin/transport/ssh/init"),
@@ -159,6 +166,14 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
+
+    private class TaskWrite(val change: TaskChange) : Write {
+        override val method = change.action.method
+    }
+
+    fun tasks() = TaskGateway({ endpoint,params -> request(endpoint,params) }) { change,body ->
+        JSONObject(transfer(change.action.endpoint,change.query,body,update = TaskWrite(change)).toString(Charsets.UTF_8))
+    }
 
     private class ServerWrite(val change: ServerChange) : Write {
         override val method = change.action.method
@@ -275,7 +290,16 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update is ServerWrite) {
+        if (update is TaskWrite) {
+            val change = update.change
+            check(storage == null && consoleEnd == null && endpoint == change.action.endpoint && query == change.query)
+            check((body == null) == (change.action == TaskAction.DELETE))
+            if (update.method == "POST") check(body?.getLong("id") == change.source?.target?.id)
+            if (update.method == "PUT") {
+                val settings = requireNotNull(body).getJSONObject("settings")
+                check(if (change.everyone) !settings.has("user_id") else settings.getLong("user_id") == change.owner)
+            }
+        } else if (update is ServerWrite) {
             val change = update.change
             check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query)
             check((body == null) == (change.action == ServerAction.DELETE))
@@ -347,7 +371,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = update?.method ?: "GET"
 
             val status = conn.responseCode
-            if ((update is RecordWrite || update is CatalogWrite || update is ServerWrite) && status in 400..599 && status != 401) {
+            if ((update is RecordWrite || update is CatalogWrite || update is ServerWrite || update is TaskWrite) && status in 400..599 && status != 401) {
                 if (status == 403) fail("Нет прав на это действие.")
                 fail("SHM не подтвердил операцию (HTTP $status). Обновите список перед повтором.")
             }

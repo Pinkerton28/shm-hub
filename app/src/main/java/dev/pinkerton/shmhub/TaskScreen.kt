@@ -21,8 +21,20 @@ internal fun TaskScreen(connection: ShmConnection, target: TaskTarget, revision:
     var details by remember(target, revision) { mutableStateOf<TaskDetails?>(null) }
     var retry by remember(target) { mutableIntStateOf(0) }
     var error by remember(target, revision) { mutableStateOf("") }
+    var action by remember(target) { mutableStateOf<TaskAction?>(null) }
+    var notice by remember(target) { mutableStateOf("") }
+    var closed by remember(target) { mutableStateOf(false) }
+    if (closed) {
+        Column(Modifier.padding(16.dp)) {
+            Text(notice)
+            TextButton(onClick = { open(target.kind.section.route) }) { Text(target.kind.section.title) }
+            TextButton(onClick = { open(ReadSection.ARCHIVE.route) }) { Text("Архив задач") }
+        }
+        return
+    }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(target, revision, retry, lifecycle) {
+    LaunchedEffect(target, revision, retry, lifecycle,action) {
+        if (action != null) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             do {
                 snapshotFlow { connection.busy }.first { !it }
@@ -41,8 +53,19 @@ internal fun TaskScreen(connection: ShmConnection, target: TaskTarget, revision:
         }
     }
     val item = details
+    val source = item?.source
+    if (source != null) action?.let { selected ->
+        TaskForm(connection,selected,source,null,{ action = null }) { message,finished ->
+            notice = message
+            closed = finished
+            action = null
+            details = null
+            retry++
+        }
+    }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 30.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (notice.isNotBlank()) item { Text(notice,color = colors.primary) }
         if (error.isNotBlank()) item {
             Text(error, color = colors.error)
             TextButton(onClick = { retry++ }) { Text("Обновить") }
@@ -70,6 +93,13 @@ internal fun TaskScreen(connection: ShmConnection, target: TaskTarget, revision:
                             Caption("${progress.completed} из ${progress.added}")
                         }
                     }
+                }
+            }
+        }
+        if (source != null && source.actions.isNotEmpty() && error.isBlank()) item {
+            Group {
+                for (choice in source.actions) Item(choice.title,error = choice.removing) {
+                    action = choice
                 }
             }
         }

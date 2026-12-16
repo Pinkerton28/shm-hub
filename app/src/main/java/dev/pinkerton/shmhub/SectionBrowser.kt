@@ -85,6 +85,7 @@ internal fun SectionBrowser(
     val current = navigation.current
     val query = current.query
     val section = query.section
+    var newTask by remember(current) { mutableStateOf(false) }
     var newServer by remember(current) { mutableStateOf<ServerKind?>(null) }
     var newCatalog by remember(current) { mutableStateOf<CardKind?>(null) }
     var creating by remember(current) { mutableStateOf(false) }
@@ -176,6 +177,9 @@ internal fun SectionBrowser(
                     HubTab(query.months == months, { load(query.copy(months = months)) }, { Text(label) })
                 }
             }
+        }
+        if (section == ReadSection.JOBS) {
+            TextButton(onClick = { newTask = true },enabled = !connection.busy) { Text(TaskAction.CREATE.title) }
         }
         ServerKind.entries.find { it.section == section }?.let { kind ->
             TextButton(onClick = { newServer = kind },enabled = !connection.busy) { Text(kind.createTitle) }
@@ -307,6 +311,10 @@ internal fun SectionBrowser(
         current.record = null
         notice = message
         reload++
+    }
+    if (newTask) TaskForm(connection,TaskAction.CREATE,null,profileId,{ newTask = false }) { message,_ ->
+        newTask = false
+        changed(message)
     }
     newServer?.let { kind ->
         ServerForm(connection,kind,null,ServerAction.CREATE,{ newServer = null }) { message,_ ->

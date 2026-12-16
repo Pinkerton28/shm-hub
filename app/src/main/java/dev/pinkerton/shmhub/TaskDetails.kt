@@ -60,7 +60,7 @@ internal fun statusCounts(reply: JSONObject): Map<String, Long> {
 internal class TaskDetails(
     val title: String, val status: String, val fields: List<CardLine>, val links: List<CardLine>,
     val progress: QueueProgress? = null, val counters: List<CardLine> = emptyList(),
-    val documents: Map<String, String> = emptyMap(), val pipeline: Long? = null
+    val documents: Map<String, String> = emptyMap(), val pipeline: Long? = null, val source: TaskSource? = null
 )
 
 private fun queueDetails(target: TaskTarget, row: JSONObject): TaskDetails {
@@ -77,7 +77,7 @@ private fun queueDetails(target: TaskTarget, row: JSONObject): TaskDetails {
         CardLine(it.title, "", "${target.route}>${it.route}")
     }
     return TaskDetails(row.field("name").ifBlank { target.title }, row.queueState(), fields, links,
-        row.queueProgress(), counters)
+        row.queueProgress(), counters, source = TaskSource(target,row))
 }
 
 private fun JSONObject.taskDocument(key: String): String? {
@@ -133,6 +133,7 @@ internal fun taskDetails(target: TaskTarget, reply: JSONObject): TaskDetails {
     return TaskDetails(event?.field("title").orEmpty().ifBlank { row.field("event_title") }
         .ifBlank { event?.field("name").orEmpty() }.ifBlank { target.title },
         row.field("status"), fields, links, documents = documents,
+        source = if (target.kind == TaskKind.CURRENT) TaskSource(target,row) else null,
         pipeline = row.parsedSettings("response")?.taskId("pipeline_id"))
 }
 

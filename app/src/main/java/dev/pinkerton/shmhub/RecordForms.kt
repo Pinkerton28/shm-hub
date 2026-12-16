@@ -90,6 +90,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 } else if (!sent && !connection.busy) {
                     sent = true
                     when (change) {
+                        is TaskChange -> connection.updateTask(change,done)
                         is ServerChange -> connection.updateServer(change,done)
                         is RecordChange -> connection.updateRecord(change,done)
                         is CatalogChange -> connection.updateCatalog(change,done)
@@ -99,6 +100,11 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 Text(when {
                     review == null -> "Проверить"
                     delete -> "Удалить"
+                    (review as? TaskChange)?.everyone == true -> "Создать для всех"
+                    review is TaskChange && !creating -> when (val action = (review as TaskChange).action) {
+                        TaskAction.EDIT,TaskAction.RATE -> "Сохранить"
+                        else -> action.title
+                    }
                     (review as? ServerChange)?.action == ServerAction.INIT -> "Выполнить"
                     (review as? ServerChange)?.action == ServerAction.MAIL -> "Отправить"
                     (review as? ServerChange)?.action == ServerAction.SSH -> "TEST SSH"

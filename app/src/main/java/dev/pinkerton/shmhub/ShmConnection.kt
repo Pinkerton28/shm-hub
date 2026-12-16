@@ -352,6 +352,16 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun updateTask(change: TaskChange, complete: (String) -> Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server), gate, session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.tasks().apply(change) }
+            complete(result)
+            timestamp()
+        }
+    }
+
     fun updateServer(change: ServerChange, complete: (String) -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)
