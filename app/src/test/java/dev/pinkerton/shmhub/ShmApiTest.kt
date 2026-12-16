@@ -55,7 +55,7 @@ class ShmApiTest {
         assertFalse(url.contains("&"))
         assertFalse(url.contains("#"))
         assertTrue(url.contains("%2B"))
-        val publicAndBase = setOf("system/admin/auth", "user/auth", "admin/user", "admin/user/search",
+        val publicAndBase = setOf("system/admin/auth", "user/auth", "user/auth/passkey", "admin/user", "admin/user/search",
             "admin/user/pay", "admin/user/service/statuses", "admin/cloud/template/import")
         assertEquals(publicAndBase + ReadSection.entries.map { it.endpoint.path },
             Endpoint.entries.map { it.path }.toSet())

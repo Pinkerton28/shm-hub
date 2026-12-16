@@ -16,6 +16,21 @@ internal enum class ReadPage(val title: String) {
 internal class ShmConnection(application: Application) : AndroidViewModel(application) {
     private val store = SessionStore(application)
     private var gateExpires = 0L
+    var keepSession by mutableStateOf(false)
+        private set
+    var passkeyEnabled by mutableStateOf(false)
+        private set
+
+    fun rememberLogin(keep: Boolean) {
+        if (busy || stage !in listOf(Stage.GATE, Stage.LOGIN)) return
+        keepSession = keep
+        if (!keep) clearSavedLogin()
+    }
+
+    private fun clearSavedLogin() {
+        if (runCatching { store.clear() }.isFailure) error = "Не удалось удалить сохраненный вход."
+    }
+
     var background by mutableStateOf<android.graphics.Bitmap?>(null)
         private set
     var address by mutableStateOf("")
@@ -69,6 +84,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
                 stage = Stage.ADDRESS
                 return@perform
             }
+            keepSession = true
             server = saved.admin
             address = saved.admin.origin()
             external = saved.provider
@@ -80,6 +96,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     }
 
     private suspend fun persist() {
+        if (!keepSession) return
         val admin = server ?: return
         val saved = SavedSession(admin, external, gate, gateExpires, session)
         val revision = store.revision()
@@ -96,7 +113,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     private suspend fun resumeLogin(admin: HttpUrl) {
         val cookie = gate
         try {
-            withContext(Dispatchers.IO) {
+            passkeyEnabled = withContext(Dispatchers.IO) {
                 if (cookie.isEmpty()) GateClient.probePanel(admin)
                 ShmApi(admin, cookie).checkGate()
             }
@@ -131,7 +148,10 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         job = null
         busy = false
         gateExpires = 0L
-        error = if (runCatching { store.clear() }.isSuccess) "" else "Не удалось удалить сохраненный вход."
+        keepSession = false
+        passkeyEnabled = false
+        error = ""
+        clearSavedLogin()
         clearData()
         session = null
         gate = ""
@@ -230,7 +250,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
                 otp = false
                 gate = result.cookie
                 gateExpires = result.expires
-                withContext(Dispatchers.IO) { ShmApi(admin, gate).checkGate() }
+                passkeyEnabled = withContext(Dispatchers.IO) { ShmApi(admin, gate).checkGate() }
                 persist()
                 if (session == null) stage = Stage.LOGIN else {
                     stage = Stage.CHECK
@@ -240,19 +260,33 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun signInWithKey(select: suspend (String) -> String?) {
+        if (stage != Stage.LOGIN || busy || !passkeyEnabled || otp) return
+        val api = ShmApi(requireNotNull(server), gate)
+        perform {
+            val options = withContext(Dispatchers.IO) { api.options() }
+            val assertion = select(options) ?: return@perform
+            val result = withContext(Dispatchers.IO) { api.authenticateKey(assertion) }
+            acceptLogin(result)
+        }
+    }
+
+    private suspend fun acceptLogin(result: LoginResult.Session) {
+        val api = ShmApi(requireNotNull(server), gate, result.id)
+        val first = withContext(Dispatchers.IO) { api.users() }
+        session = result.id
+        otp = false
+        persist()
+        refreshData(first)
+    }
+
     fun signIn(login: String, password: String, code: String) {
         if (stage != Stage.LOGIN || busy || login.isBlank() || password.isEmpty()) return
         val api = ShmApi(requireNotNull(server), gate)
         perform {
             when (val result = withContext(Dispatchers.IO) { api.login(login.trim(), password, code.trim()) }) {
                 LoginResult.Otp -> otp = true
-                is LoginResult.Session -> {
-                    session = result.id
-                    otp = false
-                    persist()
-                    stage = Stage.CHECK
-                    refreshData()
-                }
+                is LoginResult.Session -> acceptLogin(result)
             }
         }
     }
@@ -261,10 +295,10 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         updated = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
     }
 
-    private suspend fun refreshData() {
+    private suspend fun refreshData(initial: Batch<ShmUser>? = null) {
         val api = ShmApi(requireNotNull(server), gate, session)
         clearData()
-        val first = withContext(Dispatchers.IO) { api.users() }
+        val first = initial ?: withContext(Dispatchers.IO) { api.users() }
         stage = Stage.READY
         users = first
         payments = withContext(Dispatchers.IO) { api.payments() }

@@ -5,6 +5,13 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.autofill.ContentType
+import androidx.compose.ui.platform.LocalAutofillManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -26,7 +33,12 @@ import androidx.compose.ui.unit.sp
 @Composable
 internal fun ShmScreen(connection: ShmConnection, window: Window) {
     val address = connection.stage == Stage.ADDRESS
-    BackHandler(enabled = !address) { connection.disconnect() }
+    val autofill = LocalAutofillManager.current
+    fun leave() {
+        autofill?.cancel()
+        connection.disconnect()
+    }
+    BackHandler(enabled = !address) { leave() }
     if (!address) DisposableEffect(window) {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
@@ -41,7 +53,7 @@ internal fun ShmScreen(connection: ShmConnection, window: Window) {
                 Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(color = Color(0xBB101D38), shape = RoundedCornerShape(18.dp), contentColor = Color.White) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(onClick = connection::disconnect) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+                            IconButton(onClick = ::leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
                             Text(connection.server?.host.orEmpty(), Modifier.padding(end = 16.dp), fontSize = 14.sp)
                         }
                     }
@@ -59,7 +71,7 @@ internal fun ShmScreen(connection: ShmConnection, window: Window) {
     Scaffold(containerColor = colors.background, topBar = {
         if (!address) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = connection::disconnect) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+            IconButton(onClick = ::leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
             Column(Modifier.weight(1f)) {
                 Text("SHM Hub",
                     fontWeight = FontWeight.Bold, fontSize = 18.sp)
@@ -108,6 +120,8 @@ private fun Address(connection: ShmConnection) {
 
 @Composable
 private fun SignIn(connection: ShmConnection) {
+    val context = LocalContext.current
+    val autofill = LocalAutofillManager.current
     val gate = connection.stage == Stage.GATE
     val endpoint = if (gate) connection.external else connection.server
     var login by remember { mutableStateOf("") }
@@ -144,10 +158,12 @@ private fun SignIn(connection: ShmConnection) {
         }
         Spacer(Modifier.height(24.dp))
         if (!onlyCode) {
-            HubField(login, { login = it }, label = if (gate) "Логин Tinyauth" else "Логин SHM",
+            HubField(login, { login = it }, Modifier.semantics { contentType = ContentType.Username },
+                label = if (gate) "Логин Tinyauth" else "Логин SHM",
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next))
             Spacer(Modifier.height(14.dp))
-            HubField(password, { password = it }, label = if (gate) "Пароль Tinyauth" else "Пароль SHM",
+            HubField(password, { password = it }, Modifier.semantics { contentType = ContentType.Password },
+                label = if (gate) "Пароль Tinyauth" else "Пароль SHM",
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false,
                     imeAction = if (connection.otp) ImeAction.Next else ImeAction.Done),
@@ -155,15 +171,33 @@ private fun SignIn(connection: ShmConnection) {
         }
         if (connection.otp) {
             Spacer(Modifier.height(14.dp))
-            HubField(code, { code = it }, label = "Код двухфакторной аутентификации",
+            HubField(code, { code = it }, Modifier.semantics { contentType = ContentType.SmsOtpCode },
+                label = "Код двухфакторной аутентификации",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardActions = KeyboardActions(onDone = { submit() }))
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)
+            .toggleable(connection.keepSession, enabled = !connection.busy, role = Role.Checkbox,
+                onValueChange = connection::rememberLogin)
+            .heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = connection.keepSession, onCheckedChange = null, enabled = !connection.busy)
+            Spacer(Modifier.width(10.dp))
+            Text("Оставаться в системе", fontSize = 15.sp)
         }
         if (connection.error.isNotEmpty()) Text(connection.error, Modifier.padding(top = 12.dp), color = colors.error)
         Spacer(Modifier.height(18.dp))
         HubAction(onClick = ::submit, enabled = ready, modifier = Modifier.fillMaxWidth()) {
             Text(if (connection.busy) "Проверка…" else if (connection.otp) "Подтвердить" else "Войти")
+        }
+        if (!gate && !connection.otp && connection.passkeyEnabled && android.os.Build.VERSION.SDK_INT >= 28) {
+            Spacer(Modifier.height(10.dp))
+            HubAction(onClick = {
+                autofill?.cancel()
+                connection.signInWithKey { options -> selectPasskey(context, options) }
+            }, secondary = true, enabled = !connection.busy, modifier = Modifier.fillMaxWidth()) {
+                Text("Войти по ключу доступа")
+            }
         }
     }
 }

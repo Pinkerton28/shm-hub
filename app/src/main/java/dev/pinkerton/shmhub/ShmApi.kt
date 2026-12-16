@@ -16,6 +16,7 @@ internal const val pageSize = 25
 internal enum class Endpoint(val path: String) {
     CHECK("system/admin/auth"),
     LOGIN("user/auth"),
+    PASSKEY("user/auth/passkey"),
     USERS("admin/user"),
     SEARCH("admin/user/search"),
     PAYMENTS("admin/user/pay"),
@@ -108,7 +109,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         query: Map<String, String> = emptyMap(),
         body: JSONObject? = null
     ): JSONObject {
-        check((endpoint == Endpoint.LOGIN) == (body != null))
+        check(endpoint == Endpoint.PASSKEY || (endpoint == Endpoint.LOGIN) == (body != null))
         val conn = URL(endpointUrl(server, endpoint, query)).openConnection() as HttpsURLConnection
         try {
             conn.instanceFollowRedirects = false
@@ -119,7 +120,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             conn.setRequestProperty("User-Agent", "SHM-Hub/0.1 Android")
             conn.setRequestProperty("Cache-Control", "no-store")
             if (gateCookie.isNotBlank()) conn.setRequestProperty("Cookie", gateCookie)
-            if (endpoint != Endpoint.CHECK && endpoint != Endpoint.LOGIN) {
+            if (endpoint != Endpoint.CHECK && endpoint != Endpoint.LOGIN && endpoint != Endpoint.PASSKEY) {
                 conn.setRequestProperty("session-id", session ?: throw ConnectionIssue.SignIn())
             }
             if (body != null) {
@@ -133,7 +134,11 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                 } finally { bytes.fill(0) }
             } else conn.requestMethod = "GET"
 
-            when (val status = conn.responseCode) {
+            val status = conn.responseCode
+            if (endpoint == Endpoint.PASSKEY && status in listOf(400, 401, 403)) {
+                fail("SHM отклонил вход по ключу доступа.")
+            }
+            when (status) {
                 in 300..399 -> {
                     val destination = conn.getHeaderField("Location").orEmpty()
                     verifiedRedirect(server, destination)?.let { throw ConnectionIssue.Gate(it) }
@@ -173,11 +178,19 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         return readResponse(query, response)
     }
 
-    fun checkGate() {
+    fun checkGate(): Boolean {
         val result = request(Endpoint.CHECK)
         val methods = result.optJSONArray("data")?.optJSONObject(0) ?: result.optJSONObject("data")
         if (methods?.has("auth") != true && methods?.has("oauth2") != true && methods?.has("passkey") != true)
             fail("Не удалось подтвердить адрес SHM")
+        return methods?.optJSONObject("passkey")?.optString("enabled") in listOf("true", "1")
+    }
+
+    fun options() = passkeyOptions(server, request(Endpoint.PASSKEY))
+
+    fun authenticateKey(proof: String): LoginResult.Session {
+        val reply = request(Endpoint.PASSKEY, body = passkeyBody(proof))
+        return sessionResult(reply.optJSONArray("data")?.optJSONObject(0) ?: reply.optJSONObject("data") ?: reply)
     }
 
     fun login(login: String, password: String, otp: String): LoginResult {
@@ -187,6 +200,10 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         if (reply.string("otp_required") in setOf("1", "true")) return LoginResult.Otp
         if (reply.string("msg") == "INVALID_OTP_TOKEN") fail("Неверный код двухфакторной аутентификации")
         if (reply.string("email_validation_required") in setOf("1", "true")) fail("SHM требует подтверждения email")
+        return sessionResult(reply)
+    }
+
+    private fun sessionResult(reply: JSONObject): LoginResult.Session {
         val id = reply.string("id")
         if (id.isBlank() || id.any { it.code !in 33..126 }) fail("SHM не выдал сессию")
         return LoginResult.Session(id)
