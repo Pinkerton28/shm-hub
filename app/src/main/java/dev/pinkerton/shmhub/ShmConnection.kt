@@ -366,6 +366,16 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun updateCloud(change:CloudChange,complete:(String)->Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server),gate,session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.cloud().apply(change) }
+            complete(result)
+            timestamp()
+        }
+    }
+
     fun updateDiagram(change:DiagramChange,complete:(String)->Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server),gate,session)

@@ -85,6 +85,10 @@ internal fun SectionBrowser(
         return
     }
     val navigation = path ?: connection.library
+    if (navigation.current.query.section in cloudViews) {
+        LiveCloudScreen(connection,navigation.current.query.section,open,searchRequested,onFocused)
+        return
+    }
     val stack = navigation.stack
     val current = navigation.current
     val query = current.query

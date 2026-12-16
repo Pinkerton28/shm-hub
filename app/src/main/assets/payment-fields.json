@@ -7,7 +7,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Aaio"
    },
    {
     "name": "merchant_id",
@@ -45,7 +46,8 @@
       "label": "EUR (Евро)",
       "value": "EUR"
      }
-    ]
+    ],
+    "default": "RUB"
    },
    {
     "name": "lang",
@@ -61,7 +63,8 @@
       "label": "English",
       "value": "en"
      }
-    ]
+    ],
+    "default": "ru"
    },
    {
     "name": "description",
@@ -75,12 +78,14 @@
     "label": "Приоритет (Weight)",
     "required": false,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -92,7 +97,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "CryptoCloud"
    },
    {
     "name": "api_key",
@@ -218,7 +224,8 @@
       "label": "AZN (Азербайджанский манат)",
       "value": "AZN"
      }
-    ]
+    ],
+    "default": "RUB"
    },
    {
     "name": "hours",
@@ -242,7 +249,8 @@
       "label": "24 часа",
       "value": 24
      }
-    ]
+    ],
+    "default": 24
    },
    {
     "name": "weight",
@@ -250,12 +258,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -267,7 +277,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Cryptomus"
    },
    {
     "name": "merchant",
@@ -299,7 +310,8 @@
       "label": "RUB",
       "value": "RUB"
      }
-    ]
+    ],
+    "default": "USD"
    },
    {
     "name": "to_currency",
@@ -357,12 +369,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -374,7 +388,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "CryptoPay"
    },
    {
     "name": "api_key",
@@ -468,7 +483,8 @@
       "label": "ILS",
       "value": "ILS"
      }
-    ]
+    ],
+    "default": "RUB"
    },
    {
     "name": "description",
@@ -498,7 +514,8 @@
       "label": "Callback",
       "value": "callback"
      }
-    ]
+    ],
+    "default": "openBot"
    },
    {
     "name": "paid_btn_url",
@@ -512,12 +529,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -529,7 +548,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "FreeKassa"
    },
    {
     "name": "merchant_id",
@@ -575,7 +595,8 @@
       "label": "KZT (Тенге)",
       "value": "KZT"
      }
-    ]
+    ],
+    "default": "RUB"
    },
    {
     "name": "weight",
@@ -583,12 +604,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -600,7 +623,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Heleket"
    },
    {
     "name": "api_key",
@@ -624,7 +648,8 @@
     "name": "currency",
     "type": "text",
     "label": "Код валюты",
-    "required": false
+    "required": false,
+    "default": "RUB"
    },
    {
     "name": "network",
@@ -667,7 +692,8 @@
     "type": "number",
     "label": "Время жизни счета (секунды)",
     "required": false,
-    "min": 300
+    "min": 300,
+    "default": 3600
    },
    {
     "name": "weight",
@@ -675,12 +701,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -692,7 +720,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "СБП (Life Pay)"
    },
    {
     "name": "login",
@@ -712,12 +741,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -729,7 +760,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Pally"
    },
    {
     "name": "api_token",
@@ -761,7 +793,8 @@
       "label": "EUR",
       "value": "EUR"
      }
-    ]
+    ],
+    "default": "RUB"
    },
    {
     "name": "description",
@@ -812,7 +845,8 @@
     "type": "number",
     "label": "Время жизни счета (сек)",
     "required": false,
-    "min": 60
+    "min": 60,
+    "default": 600
    },
    {
     "name": "weight",
@@ -820,12 +854,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -837,7 +873,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Pike Payments"
    },
    {
     "name": "project_id",
@@ -854,7 +891,8 @@
    {
     "name": "demo",
     "type": "checkbox",
-    "label": "Демо режим"
+    "label": "Демо режим",
+    "default": false
    },
    {
     "name": "webhook_url",
@@ -876,7 +914,8 @@
       "label": "EUR (Евро)",
       "value": "eur"
      }
-    ]
+    ],
+    "default": "rub"
    },
    {
     "name": "customer_email",
@@ -887,13 +926,15 @@
    {
     "name": "show_recurrent",
     "type": "checkbox",
-    "label": "Включить рекуррентные платежи"
+    "label": "Включить рекуррентные платежи",
+    "default": false
    },
    {
     "name": "return_url",
     "type": "url",
     "label": "URL возврата",
-    "required": false
+    "required": false,
+    "default": "https://t.me/telegram"
    },
    {
     "name": "weight",
@@ -901,12 +942,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -918,7 +961,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Platega"
    },
    {
     "name": "description",
@@ -952,7 +996,8 @@
       "label": "USD (Доллары)",
       "value": "USD"
      }
-    ]
+    ],
+    "default": "RUB"
    },
    {
     "name": "paymentMethod",
@@ -984,7 +1029,8 @@
       "label": "Sberpay",
       "value": 14
      }
-    ]
+    ],
+    "default": 2
    },
    {
     "name": "return_url",
@@ -1004,12 +1050,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -1021,7 +1069,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Robokassa"
    },
    {
     "name": "merchant_login",
@@ -1051,7 +1100,8 @@
     "name": "reciept_name",
     "type": "text",
     "label": "Название в чеке",
-    "required": false
+    "required": false,
+    "default": "Оплата услуги"
    },
    {
     "name": "tax",
@@ -1107,7 +1157,8 @@
       "label": "НДС 7/107",
       "value": "vat107"
      }
-    ]
+    ],
+    "default": "none"
    },
    {
     "name": "payment_method",
@@ -1143,7 +1194,8 @@
       "label": "Оплата кредита",
       "value": "credit_payment"
      }
-    ]
+    ],
+    "default": "full_payment"
    },
    {
     "name": "payment_object",
@@ -1227,12 +1279,14 @@
       "label": "Товар с маркировкой",
       "value": "tovar_mark"
      }
-    ]
+    ],
+    "default": "service"
    },
    {
     "name": "test",
     "type": "checkbox",
-    "label": "Тестовый режим"
+    "label": "Тестовый режим",
+    "default": false
    },
    {
     "name": "weight",
@@ -1240,12 +1294,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -1256,7 +1312,8 @@
    {
     "name": "enabled",
     "type": "checkbox",
-    "label": "Включена"
+    "label": "Включена",
+    "default": false
    },
    {
     "name": "client_token",
@@ -1274,7 +1331,8 @@
     "name": "service_name",
     "type": "text",
     "label": "Название услуги для чека",
-    "required": true
+    "required": true,
+    "default": "Подписка"
    },
    {
     "name": "refresh_token",
@@ -1332,7 +1390,8 @@
       "label": "+12:00 (Камчатка)",
       "value": "+12:00"
      }
-    ]
+    ],
+    "default": "+03:00"
    },
    {
     "name": "pay_systems",
@@ -1344,6 +1403,9 @@
       "label": "ЮKassa",
       "value": "yookassa"
      }
+    ],
+    "default": [
+     "yookassa"
     ]
    }
   ]
@@ -1356,7 +1418,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Т-Банк"
    },
    {
     "name": "terminal_key",
@@ -1385,7 +1448,8 @@
    {
     "name": "save_payments",
     "type": "checkbox",
-    "label": "Сохранять карты для рекуррентных платежей"
+    "label": "Сохранять карты для рекуррентных платежей",
+    "default": false
    },
    {
     "name": "customer_email",
@@ -1396,7 +1460,8 @@
    {
     "name": "ffd",
     "type": "checkbox",
-    "label": "Онлайн-касса (ФФД)"
+    "label": "Онлайн-касса (ФФД)",
+    "default": false
    },
    {
     "name": "ffd_ver",
@@ -1440,7 +1505,8 @@
       "label": "патентная СН",
       "value": "patent"
      }
-    ]
+    ],
+    "default": "osn"
    },
    {
     "name": "tax",
@@ -1496,7 +1562,8 @@
       "label": "НДС чека по расчетной ставке 22/122% (с 01.01.2026)",
       "value": "vat122"
      }
-    ]
+    ],
+    "default": "none"
    },
    {
     "name": "payment_object",
@@ -1556,7 +1623,8 @@
       "label": "иной предмет расчета. Если значение не передано, по умолчанию в онлайн-кассу отправляется признак предмета расчета commodity",
       "value": "another"
      }
-    ]
+    ],
+    "default": "commodity"
    },
    {
     "name": "weight",
@@ -1564,12 +1632,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -1581,7 +1651,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Telegapay"
    },
    {
     "name": "api_key",
@@ -1592,7 +1663,8 @@
    {
     "name": "test",
     "type": "checkbox",
-    "label": "Тестовый режим"
+    "label": "Тестовый режим",
+    "default": false
    },
    {
     "name": "return_url",
@@ -1614,7 +1686,8 @@
       "label": "USD (Доллары)",
       "value": "USD"
      }
-    ]
+    ],
+    "default": "RUB"
    },
    {
     "name": "weight",
@@ -1622,12 +1695,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -1638,31 +1713,36 @@
    {
     "name": "payment_mode",
     "type": "text",
-    "hidden": 1
+    "hidden": 1,
+    "default": "telegram_invoice"
    },
    {
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Telegram Stars"
    },
    {
     "name": "profile",
     "type": "text",
     "label": "Название профиля (бота) для использования",
-    "required": true
+    "required": true,
+    "default": "telegram_bot"
    },
    {
     "name": "title",
     "type": "text",
     "label": "Название шапки сообщения об оплате",
-    "required": false
+    "required": false,
+    "default": "Пополнение баланса"
    },
    {
     "name": "description",
     "type": "text",
     "label": "Описание платежа",
-    "required": false
+    "required": false,
+    "default": "Пополнение баланса через Telegram Stars"
    },
    {
     "name": "weight",
@@ -1670,22 +1750,29 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 10
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    },
    {
     "name": "use_env_proxy",
     "type": "checkbox",
-    "label": "Использовать системный прокси (HTTPS_PROXY)"
+    "label": "Использовать системный прокси (HTTPS_PROXY)",
+    "default": false
    },
    {
     "name": "proxy",
     "type": "text",
-    "label": "Прокси URL"
+    "label": "Прокси URL",
+    "visibleIf": {
+     "field": "use_env_proxy",
+     "value": false
+    }
    }
   ]
  },
@@ -1697,7 +1784,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Точка Банк"
    },
    {
     "name": "jwt_token",
@@ -1751,18 +1839,23 @@
       "label": "Долями",
       "value": "dolyame"
      }
+    ],
+    "default": [
+     "card"
     ]
    },
    {
     "name": "saveCard",
     "type": "checkbox",
-    "label": "Предложить сохранить карту"
+    "label": "Предложить сохранить карту",
+    "default": false
    },
    {
     "name": "description",
     "type": "text",
     "label": "Описание платежа",
-    "required": false
+    "required": false,
+    "default": "Оплата услуги"
    },
    {
     "name": "weight",
@@ -1770,12 +1863,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -1787,7 +1882,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Tribute"
    },
    {
     "name": "api_key",
@@ -1807,12 +1903,14 @@
     "label": "Приоритет (Weight)",
     "required": false,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -1824,7 +1922,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "Банковские карты и СБП"
    },
    {
     "name": "access_token",
@@ -1850,7 +1949,8 @@
       "label": "EUR (Евро)",
       "value": "EUR"
      }
-    ]
+    ],
+    "default": "RUB"
    },
    {
     "name": "weight",
@@ -1858,7 +1958,8 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "description",
@@ -1872,7 +1973,8 @@
     "label": "Удерживать от платежа (%)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 0
    },
    {
     "name": "success_url",
@@ -1892,12 +1994,14 @@
     "label": "Время жизни платежа (минуты)",
     "required": true,
     "min": 10,
-    "max": 43200
+    "max": 43200,
+    "default": 30
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -1909,7 +2013,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "ЮKassa"
    },
    {
     "name": "account_id",
@@ -1944,12 +2049,14 @@
    {
     "name": "save_payments",
     "type": "checkbox",
-    "label": "Сохранять карты"
+    "label": "Сохранять карты",
+    "default": false
    },
    {
     "name": "allow_recurring",
     "type": "checkbox",
-    "label": "Разрешить автоплатежи"
+    "label": "Разрешить автоплатежи",
+    "default": false
    },
    {
     "name": "payment_method_data",
@@ -2057,7 +2164,8 @@
       "label": "НДС по расчетной ставке 22/122",
       "value": "12"
      }
-    ]
+    ],
+    "default": "1"
    },
    {
     "name": "payment_mode",
@@ -2093,7 +2201,8 @@
       "label": "Выплата по кредиту",
       "value": "credit_payment"
      }
-    ]
+    ],
+    "default": "full_payment"
    },
    {
     "name": "payment_subject",
@@ -2177,7 +2286,8 @@
       "label": "Другое",
       "value": "another"
      }
-    ]
+    ],
+    "default": "service"
    },
    {
     "name": "weight",
@@ -2185,12 +2295,14 @@
     "label": "Приоритет (Weight)",
     "required": false,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  },
@@ -2202,7 +2314,8 @@
     "name": "name",
     "type": "text",
     "label": "Название для клиентов",
-    "required": true
+    "required": true,
+    "default": "ЮMoney"
    },
    {
     "name": "account",
@@ -2222,12 +2335,14 @@
     "label": "Приоритет (Weight)",
     "required": true,
     "min": 0,
-    "max": 100
+    "max": 100,
+    "default": 20
    },
    {
     "name": "show_for_client",
     "type": "checkbox",
-    "label": "Показывать клиентам"
+    "label": "Показывать клиентам",
+    "default": true
    }
   ]
  }

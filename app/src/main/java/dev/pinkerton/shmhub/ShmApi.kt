@@ -91,6 +91,17 @@ internal enum class Endpoint(val path: String) {
     TOPOLOGY("admin/topology"),
     TOPOLOGY_CLEAR("admin/topology/cache/clear"),
     CLOUD("admin/cloud/user"),
+    CLOUD_AUTH("admin/cloud/user/auth"),
+    CLOUD_EMAIL("admin/cloud/user/email"),
+    RESET_CODE("admin/cloud/user/passwd/reset/code"),
+    RESET_VERIFY("admin/cloud/user/passwd/reset/code/verify"),
+    CLOUD_PAY("admin/cloud/paysystems"),
+    SUB_LIST("admin/cloud/proxy/service/sub/list"),
+    SUB_ORDER("admin/cloud/proxy/service/sub/reg"),
+    SUB_RENEW("admin/cloud/proxy/service/sub/renewal"),
+    PROVIDER_ORDER("admin/cloud/proxy/service/paysystems/order"),
+    PAY_CONFIG("admin/config/pay_systems"),
+
     SUBSCRIPTION("admin/cloud/proxy/service/sub/get"),
     PROVIDERS("admin/cloud/proxy/service/paysystems/list"),
     CURRENCIES("admin/cloud/currencies"),
@@ -186,6 +197,25 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
+
+    private class CloudWrite(val change:CloudChange):Write {
+        override val method = change.action.method
+    }
+
+    fun cloud() = CloudGateway({ request(it) }) { change ->
+        val raw = transfer(change.endpoint,change.query,change.body,update=CloudWrite(change)).toString(Charsets.UTF_8)
+        when {
+            raw.isBlank() && change.action==CloudAction.LOGOUT -> JSONObject()
+            raw.trimStart().startsWith("[") -> JSONObject().put("data",JSONArray(raw))
+            else -> JSONObject(raw)
+        }
+    }
+
+    fun cloudRead(endpoint:Endpoint):JSONObject {
+        require(endpoint in setOf(Endpoint.CLOUD,Endpoint.SUBSCRIPTION,Endpoint.SUB_LIST,Endpoint.PROVIDERS,
+            Endpoint.PAY_CONFIG,Endpoint.CURRENCIES,Endpoint.CLOUD_PAY))
+        return request(endpoint)
+    }
 
     private object ClearTopology : Write { override val method = "POST" }
 
@@ -375,7 +405,12 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
-        if (update === ClearTopology) {
+        check(endpoint != Endpoint.PROVIDER_ORDER || update is CloudWrite && update.change.action==CloudAction.BUY)
+        if (update is CloudWrite) {
+            val change = update.change
+            check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query)
+            check(body === change.body && (body == null) == (update.method in listOf("GET","DELETE")))
+        } else if (update === ClearTopology) {
             check(endpoint == Endpoint.TOPOLOGY_CLEAR && body?.length() == 0 && storage == null && query.isEmpty())
         } else if (update is TemplateWrite) {
             val change = update.change
@@ -475,6 +510,20 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             } else conn.requestMethod = update?.method ?: "GET"
 
             val status = conn.responseCode
+            if (status==404 && endpoint==Endpoint.SUBSCRIPTION && update==null &&
+                conn.contentType.orEmpty().contains("json",true))
+                return JSONObject().put("absent",true).toString().toByteArray()
+            if (update is CloudWrite && status in 400..599 && status!=401) {
+                val reason = conn.errorStream?.bufferedReader()?.use { stream ->
+                    val chars = CharArray(2048)
+                    String(chars,0,stream.read(chars).coerceAtLeast(0))
+                }.orEmpty()
+                if ("insufficient money" in reason) fail("Недостаточно средств на балансе SHM Cloud")
+                if ("IP" in reason && "prohibited" in reason) fail("Проверьте привязку IP в SHM Cloud")
+                if ("code" in reason && "invalid" in reason.lowercase()) fail("Неверный код подтверждения")
+                if (status==429) fail("Слишком много попыток. Попробуйте позже.")
+                fail("SHM не подтвердил действие (HTTP $status). Проверьте состояние перед повтором.")
+            }
             if (update is AdminWrite && status in 400..599) {
                 if (status == 401) throw ConnectionIssue.SignIn()
                 if (status == 403) fail("Нет прав на это действие")

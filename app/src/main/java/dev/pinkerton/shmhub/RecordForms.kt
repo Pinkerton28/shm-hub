@@ -91,6 +91,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 } else if (!sent && !connection.busy) {
                     sent = true
                     when (change) {
+                        is CloudChange -> connection.updateCloud(change,done)
                         is DiagramChange -> connection.updateDiagram(change,done)
                         is TemplateChange -> connection.updateTemplate(change,done)
                         is AdminChange -> connection.updateAdmin(change,{ createPasskey(context,it,change.name) },done)
@@ -105,6 +106,16 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 Text(when {
                     review == null -> "Проверить"
                     delete -> "Удалить"
+                    review is CloudChange -> when ((review as CloudChange).action) {
+                        CloudAction.LOGIN -> "Войти"
+                        CloudAction.LOGOUT -> "Выйти"
+                        CloudAction.BUY -> "Купить"
+                        CloudAction.SUBSCRIBE -> "Оформить"
+                        CloudAction.RELOAD -> "Обновить"
+                        CloudAction.RESET_IP -> "Сбросить IP"
+                        CloudAction.SAVE,CloudAction.RATE,CloudAction.RENEW,CloudAction.RESET -> "Сохранить"
+                        else -> "Отправить"
+                    }
                     review is DiagramChange -> when ((review as DiagramChange).action) {
                         DiagramAction.SAVE -> "Сохранить"
                         DiagramAction.CLEAR -> "Сбросить"

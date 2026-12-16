@@ -181,7 +181,7 @@ internal fun currentConfig(reply: JSONObject, key: String): JSONObject? {
         ?: throw ConnectionIssue.Failure("Не удалось прочитать текущее значение")
 }
 
-private fun matchesPatch(actual: JSONObject, patch: JSONObject): Boolean = patch.keys().asSequence().all { name ->
+internal fun matchesPatch(actual: JSONObject, patch: JSONObject): Boolean = patch.keys().asSequence().all { name ->
     val value = patch.opt(name)
     val observed = actual.opt(name)
     when {
