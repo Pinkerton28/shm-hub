@@ -157,6 +157,21 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         updated = ""
     }
 
+    fun logout() {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server),gate,session)
+        disconnect()
+        busy = true
+        job = viewModelScope.launch {
+            try {
+                val confirmed = withContext(Dispatchers.IO) { api.logout() }
+                if (!confirmed) error = joinInfo(error,"Отзыв сессии на сервере SHM не подтвержден. Она может оставаться активной.")
+            } finally {
+                if (isActive) busy = false
+            }
+        }
+    }
+
     fun disconnect() {
         library.reset()
         job?.cancel()
@@ -391,7 +406,11 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server),gate,session)
         perform {
+            if (change.action == TemplateAction.RENAME && change.target in templateDrafts)
+                throw ConnectionIssue.Failure("Под этим именем уже есть черновик. Выберите другое имя.")
             val result = withContext(Dispatchers.IO) { api.templates().apply(change) }
+            if (change.action == TemplateAction.RENAME)
+                moveTemplateState(requireNotNull(change.original),change.target,templateDrafts,openTemplates)
             complete(result)
             timestamp()
         }

@@ -110,11 +110,11 @@ private fun Address(connection: ShmConnection) {
                 imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { connection.start() }))
         if (connection.error.isNotEmpty()) Text(connection.error, color = colors.error)
         Spacer(Modifier.height(16.dp))
-        HubAction(connection::start, Modifier.fillMaxWidth(), enabled = connection.address.isNotBlank()) {
+        HubAction(connection::start, Modifier.fillMaxWidth(), enabled = !connection.busy && connection.address.isNotBlank()) {
             Text("Подключиться")
         }
         Spacer(Modifier.height(10.dp))
-        HubAction(connection::demoMode, Modifier.fillMaxWidth(), secondary = true) { Text("Открыть демо") }
+        HubAction(connection::demoMode, Modifier.fillMaxWidth(), secondary = true, enabled = !connection.busy) { Text("Открыть демо") }
     }
 }
 

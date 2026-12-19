@@ -16,6 +16,8 @@ internal const val pageSize = 25
 internal enum class Endpoint(val path: String) {
     CHECK("system/admin/auth"),
     LOGIN("user/auth"),
+    LOGOUT("user/logout.cgi"),
+    CURRENT_USER("user"),
     PASSKEY("user/auth/passkey"),
     USERS("admin/user"),
     MANUAL_PAYMENT("admin/user/payment"),
@@ -135,7 +137,7 @@ private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
 
 internal fun endpointUrl(server: HttpUrl, endpoint: Endpoint, query: Map<String, String> = emptyMap()): String {
     val suffix = query.entries.joinToString("&") { encode(it.key) + "=" + encode(it.value) }
-    val prefix = if (endpoint == Endpoint.CONSOLE || endpoint == Endpoint.MAIL_TEST) "shm" else "shm/v1"
+    val prefix = if (endpoint in setOf(Endpoint.CONSOLE,Endpoint.MAIL_TEST,Endpoint.LOGOUT)) "shm" else "shm/v1"
     return "${server.origin()}/$prefix/${endpoint.path}" + if (suffix.isBlank()) "" else "?$suffix"
 }
 
@@ -197,6 +199,15 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
+
+    private object SessionExit : Write { override val method = "POST" }
+
+    fun logout():Boolean = confirmSessionExit({
+        val reply = transfer(Endpoint.LOGOUT,emptyMap(),JSONObject(),update=SessionExit)
+        JSONObject(reply.toString(Charsets.UTF_8))
+    },{
+        request(Endpoint.CURRENT_USER)
+    })
 
     private class CloudWrite(val change:CloudChange):Write {
         override val method = change.action.method
@@ -406,7 +417,10 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         update: Write? = null
     ): ByteArray {
         check(endpoint != Endpoint.PROVIDER_ORDER || update is CloudWrite && update.change.action==CloudAction.BUY)
-        if (update is CloudWrite) {
+        check((endpoint == Endpoint.LOGOUT) == (update === SessionExit))
+        if (update === SessionExit) {
+            check(query.isEmpty() && storage == null && consoleEnd == null && body?.length() == 0)
+        } else if (update is CloudWrite) {
             val change = update.change
             check(storage == null && consoleEnd == null && endpoint == change.endpoint && query == change.query)
             check(body === change.body && (body == null) == (update.method in listOf("GET","DELETE")))
@@ -485,8 +499,9 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         try {
             conn.instanceFollowRedirects = false
             conn.useCaches = false
-            conn.connectTimeout = 12_000
-            conn.readTimeout = 20_000
+            val exiting = endpoint == Endpoint.LOGOUT || endpoint == Endpoint.CURRENT_USER
+            conn.connectTimeout = if (exiting) 3000 else 12_000
+            conn.readTimeout = if (exiting) 4000 else 20_000
             conn.setRequestProperty("Accept", when {
                 storage != null -> "application/octet-stream"
                 consoleEnd != null -> "text/plain"
@@ -494,7 +509,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             })
             conn.setRequestProperty("User-Agent", "SHM-Hub/0.1 Android")
             conn.setRequestProperty("Cache-Control", "no-store")
-            if (gateCookie.isNotBlank()) conn.setRequestProperty("Cookie", gateCookie)
+            val cookie = if (update === SessionExit) sessionExitCookie(gateCookie,requireNotNull(session)) else gateCookie
+            if (cookie.isNotBlank()) conn.setRequestProperty("Cookie",cookie)
             if (endpoint != Endpoint.CHECK && endpoint != Endpoint.LOGIN && endpoint != Endpoint.PASSKEY) {
                 conn.setRequestProperty("session-id", session ?: throw ConnectionIssue.SignIn())
             }

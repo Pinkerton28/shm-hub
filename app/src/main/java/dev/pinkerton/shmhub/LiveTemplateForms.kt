@@ -158,12 +158,13 @@ private fun LocalChangeForm(connection:ShmConnection,item:LiveTemplate,mode:Stri
     var raw by remember { mutableStateOf(initial.toString(2)) }
     val title = when (mode) { "settings" -> "Настройки"; "unlink" -> "Отвязать источник"; else -> action.title }
     RecordForm(connection,title,mode=="delete",mode=="clone",close,{ message ->
-        if (mode=="move" || mode=="delete") {
+        if (mode=="delete") {
             connection.openTemplates.remove(item.id)
             connection.templateDrafts.remove(item.id)
         }
         done(message)
     },{
+        if (mode=="move") require(target.trim() !in connection.templateDrafts) { "Под этим именем уже есть черновик. Выберите другое имя." }
         val meta = item.meta.copyJson()
         val settings = item.settings.copyJson()
         val changes = mutableListOf<String>()
@@ -198,7 +199,7 @@ private fun LocalChangeForm(connection:ShmConnection,item:LiveTemplate,mode:Stri
             "delete" -> Caption("Облачные версии не удалятся.")
         }
         if (mode == "move") Caption("Ссылки на прежнее имя в событиях и шаблонах автоматически не изменятся.")
-        if (mode in listOf("delete","move") && connection.templateDrafts.containsKey(item.id))
+        if (mode=="delete" && connection.templateDrafts.containsKey(item.id))
             Text("Несохраненный черновик будет удален.",color=colors.error)
     }
 }

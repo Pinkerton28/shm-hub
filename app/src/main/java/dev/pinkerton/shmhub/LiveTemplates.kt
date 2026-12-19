@@ -300,3 +300,19 @@ internal class TemplateGateway(
 }
 
 internal val cloudPattern = Regex("[a-fA-F0-9-]{36}")
+
+// Имя участвует в версии. Устаревший черновик должен остаться устаревшим и после переноса.
+internal fun moveTemplateState(item:LiveTemplate, target:String,
+                               drafts:MutableMap<String,Pair<String,Document>>, open:MutableList<String>) {
+    val draft = drafts[item.id]
+    if (draft != null && target !in drafts) {
+        val version = if (draft.first == item.version)
+            LiveTemplate(target,item.text,item.settings,item.meta).version else draft.first
+        drafts[target] = version to draft.second
+        drafts.remove(item.id)
+    }
+    val index = open.indexOf(item.id)
+    if (index >= 0) {
+        if (target in open) open.removeAt(index) else open[index] = target
+    }
+}
