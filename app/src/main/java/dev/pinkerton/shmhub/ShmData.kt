@@ -52,6 +52,7 @@ internal fun HubMenu(open: Open, host: String?, connect: () -> Unit, exit: () ->
             else Item("Подключить SHM", icon = Icons.Default.Lock, onClick = connect)
             entry(panelPage, panelPage)
         }
+        ThemePicker()
         sections.forEach { section ->
             if (section.children.isEmpty()) {
                 Spacer(Modifier.height(10.dp))

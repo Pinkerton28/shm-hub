@@ -91,6 +91,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 } else if (!sent && !connection.busy) {
                     sent = true
                     when (change) {
+                        is ConfigKeyChange -> connection.changeConfigKey(change,done)
                         is CloudChange -> connection.updateCloud(change,done)
                         is DiagramChange -> connection.updateDiagram(change,done)
                         is TemplateChange -> connection.updateTemplate(change,done)

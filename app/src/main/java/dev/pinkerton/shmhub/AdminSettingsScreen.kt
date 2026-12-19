@@ -31,6 +31,8 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
     var tab by rememberSaveable { mutableStateOf(SettingsTab.GENERAL) }
     var revision by remember { mutableIntStateOf(0) }
     var operation by remember { mutableStateOf<AdminDialog?>(null) }
+    var creating by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<SettingsBlock?>(null) }
     var editor by remember { mutableStateOf<ConfigEdit?>(null) }
     var saved by remember { mutableStateOf("") }
     var picker by remember { mutableStateOf(false) }
@@ -98,10 +100,13 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
                             TextButton(onClick = { operation = AdminDialog(AdminAction.ADD_BOT) },
                                 enabled = !connection.busy) { Text("Новый Telegram бот") }
                         }
-                        if (tab == SettingsTab.ALL) item { Caption("Показано: ${filtered.size}") }
+                        if (tab == SettingsTab.ALL) item {
+                            TextButton(onClick={ creating=true },enabled=!connection.busy) { Text("Создать конфигурацию") }
+                            Caption("Показано: ${filtered.size}")
+                        }
                         if (filtered.isEmpty()) item { Item("Нет данных") }
                         items(filtered) { section ->
-                            SettingsSection(section, open, connection) {
+                            SettingsSection(section, open, connection,{ removing=section }) {
                                 saved = ""
                                 editor = it
                             }
@@ -110,6 +115,15 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
                     }
                 }
             }
+        }
+    }
+    if (creating || removing!=null) {
+        fun dismiss() { creating=false; removing=null }
+        ConfigKeyForm(connection,removing,::dismiss) {
+            dismiss()
+            saved=it
+            query=""
+            revision++
         }
     }
     operation?.let { dialog ->
@@ -131,7 +145,7 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
 }
 
 @Composable
-private fun SettingsSection(section: SettingsBlock, open: Open, connection: ShmConnection, edit: (ConfigEdit) -> Unit) {
+private fun SettingsSection(section: SettingsBlock, open: Open, connection: ShmConnection, remove:()->Unit, edit: (ConfigEdit) -> Unit) {
     var source by remember(section) { mutableStateOf<String?>(null) }
     var document by remember(section) { mutableStateOf<Setting?>(null) }
     val json = section.json
@@ -145,6 +159,10 @@ private fun SettingsSection(section: SettingsBlock, open: Open, connection: ShmC
             section.editors.singleOrNull()?.let { form ->
                 IconButton(onClick = { edit(form) }) { Icon(Icons.Default.Edit, "Изменить ${form.title}") }
             }
+            if (section.keyVersion!=null && !section.title.startsWith("_"))
+                IconButton(onClick=remove,enabled=!connection.busy) {
+                    Icon(Icons.Default.Delete,"Удалить ${section.title}",tint=colors.error)
+                }
         }
         HorizontalDivider(color = colors.surfaceVariant)
     } else {
@@ -248,4 +266,24 @@ internal fun LogDetails(entry: ApiLog, open: Open) {
         }.getOrDefault("Ошибка копирования")
     }, modifier = Modifier.fillMaxWidth(), secondary = true) { Text("Скопировать") }
     if (notice.isNotBlank()) Caption(notice)
+}
+
+@Composable
+private fun ConfigKeyForm(connection:ShmConnection,section:SettingsBlock?,close:()->Unit,done:(String)->Unit) {
+    var name by remember { mutableStateOf(section?.title.orEmpty()) }
+    var json by remember { mutableStateOf("{}") }
+    val delete = section!=null
+    RecordForm(connection,if (delete) "Удаление конфигурации" else "Создание конфигурации",
+        delete,!delete,close,done,{
+            ConfigKeyChange(name.trim(),section?.keyVersion,json)
+        }) {
+        if (section==null) {
+            HubField(name,{ name=it },label="Ключ *")
+            Caption("До 32 символов")
+            ContentField("Значение",json,true) { json=it }
+        } else {
+            FieldRow("Ключ",section.title)
+            Text("Будет удален весь раздел, включая скрытые значения. Это может повлиять на вход или работу сервисов.",color=colors.error)
+        }
+    }
 }

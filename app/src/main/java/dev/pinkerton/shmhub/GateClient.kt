@@ -108,8 +108,16 @@ internal class GateClient(private val admin: HttpUrl, private val origin: HttpUr
         return backgroundUrl(origin, app.optString("backgroundImage"))
     }
 
-    // Изображение получает отдельный клиент без сессий, логинов и переходов по редиректам.
-    fun background(url: HttpUrl): Bitmap? {
+    // Фон Tinyauth получаем без сессии. Для логотипа cookie допустима только на адресе панели.
+    fun background(url: HttpUrl): Bitmap? = image(url,"")
+
+    fun logo(value:String,gate:String):Bitmap? {
+        val url = backgroundUrl(admin,value) ?: return null
+        val same = url.host==admin.host && url.port==admin.port
+        return image(url,if (same) gate else "")
+    }
+
+    private fun image(url:HttpUrl,gate:String):Bitmap? {
         val images = OkHttpClient.Builder()
             .followRedirects(false).followSslRedirects(false)
             .callTimeout(6, TimeUnit.SECONDS)
@@ -120,7 +128,9 @@ internal class GateClient(private val admin: HttpUrl, private val origin: HttpUr
                         !(it.address.size == 16 && (it.address[0].toInt() and 254) == 252))
                 }
             }).build()
-        images.newCall(Request.Builder().url(url).header("Accept", "image/*").build()).execute().use { reply ->
+        val request = Request.Builder().url(url).header("Accept","image/*")
+        if (gate.isNotBlank()) request.header("Cookie",gate)
+        images.newCall(request.build()).execute().use { reply ->
             if (!reply.isSuccessful || reply.body?.contentType()?.type != "image") return null
             val stream = reply.body?.source() ?: return null
             if (stream.request(6L * 1024 * 1024 + 1)) return null

@@ -10,7 +10,8 @@ internal enum class SettingsTab(val title: String) {
 
 internal class Setting(val label: String, val value: String, val template: Boolean = false, val route: String? = null)
 internal class SettingsBlock(val title: String, val items: List<Setting>, val json: String? = null,
-    val editors: List<ConfigEdit> = emptyList(),val access:AccessState? = null,val bot:BotInfo? = null)
+    val editors: List<ConfigEdit> = emptyList(),val access:AccessState? = null,val bot:BotInfo? = null,
+    val keyVersion:String? = null)
 
 private fun JSONObject.str(key: String, fallback: String = "") =
     if (isNull(key)) fallback else optString(key).ifBlank { fallback }
@@ -204,10 +205,10 @@ internal fun settingsBlocks(
             }
         }
         SettingsTab.ALL -> for ((key, row) in values.toSortedMap()) {
-            blocks += SettingsBlock(key, emptyList(), safeSettingsJson(key,row.opt("value")))
+            blocks += SettingsBlock(key, emptyList(), safeSettingsJson(key,row.opt("value")),keyVersion=configKeyVersion(row))
         }
         SettingsTab.PAYMENTS -> Unit
     }
     val editors = configEditors(tab,entries,mailGroups)
-    return blocks.map { SettingsBlock(it.title,it.items,it.json,editors[it.title].orEmpty(),access,profiles[it.title]) }
+    return blocks.map { SettingsBlock(it.title,it.items,it.json,editors[it.title].orEmpty(),access,profiles[it.title],it.keyVersion) }
 }

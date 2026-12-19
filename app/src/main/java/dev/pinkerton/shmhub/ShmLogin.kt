@@ -115,6 +115,8 @@ private fun Address(connection: ShmConnection) {
         }
         Spacer(Modifier.height(10.dp))
         HubAction(connection::demoMode, Modifier.fillMaxWidth(), secondary = true, enabled = !connection.busy) { Text("Открыть демо") }
+        Spacer(Modifier.height(16.dp))
+        ThemePicker()
     }
 }
 
@@ -149,6 +151,13 @@ private fun SignIn(connection: ShmConnection) {
             }
             Spacer(Modifier.height(12.dp))
             Caption(if (gate) "Шаг 1 из 2" else "Шаг 2 из 2")
+        }
+        if (!gate) {
+            connection.companyLogo?.let { logo ->
+                Image(logo.asImageBitmap(),"Логотип компании",Modifier.fillMaxWidth().height(80.dp),
+                    contentScale=ContentScale.Fit)
+            }
+            if (connection.companyName.isNotBlank()) Label(connection.companyName)
         }
         Text(if (gate) "Вход в Tinyauth" else "Вход в SHM",
             fontSize = 25.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 8.dp))
@@ -189,6 +198,18 @@ private fun SignIn(connection: ShmConnection) {
         Spacer(Modifier.height(18.dp))
         HubAction(onClick = ::submit, enabled = ready, modifier = Modifier.fillMaxWidth()) {
             Text(if (connection.busy) "Проверка…" else if (connection.otp) "Подтвердить" else "Войти")
+        }
+        if (!gate && !connection.otp && connection.keycloakEnabled) {
+            val supported = remember { cabinetSupported() }
+            var signIn by remember { mutableStateOf(false) }
+            Spacer(Modifier.height(10.dp))
+            HubAction({ autofill?.cancel(); signIn=true },Modifier.fillMaxWidth(),secondary=true,
+                enabled=supported && !connection.busy) { Text("Войти через Keycloak") }
+            if (!supported) Caption("Для отдельного окна входа обновите Android System WebView.")
+            if (signIn && endpoint!=null) KeycloakScreen(endpoint,connection.keycloakGate(),{ signIn=false }) {
+                signIn=false
+                connection.finishKeycloak(endpoint,it)
+            }
         }
         if (!gate && !connection.otp && connection.passkeyEnabled && android.os.Build.VERSION.SDK_INT >= 28) {
             Spacer(Modifier.height(10.dp))

@@ -22,6 +22,41 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     var passkeyEnabled by mutableStateOf(false)
         private set
 
+    var keycloakEnabled by mutableStateOf(false)
+        private set
+    var companyName by mutableStateOf("")
+        private set
+    var companyLogo by mutableStateOf<android.graphics.Bitmap?>(null)
+        private set
+
+    private suspend fun prepareLogin(admin:HttpUrl) {
+        val info = withContext(Dispatchers.IO) { ShmApi(admin,gate).checkGate() }
+        passkeyEnabled = info.passkey
+        keycloakEnabled = info.keycloak
+        companyName = info.company
+        companyLogo = if (session!=null || info.logo.isBlank()) null else withContext(Dispatchers.IO) {
+            runCatching { GateClient(admin,admin).logo(info.logo,gate) }.getOrNull()
+        }
+    }
+
+    fun keycloakGate() = if (stage == Stage.LOGIN && keycloakEnabled) gate else ""
+
+    fun finishKeycloak(admin:HttpUrl,credential:String?) {
+        if (busy || stage!=Stage.LOGIN || server!=admin || !keycloakEnabled) return
+        if (credential.isNullOrBlank()) {
+            error="Не удалось завершить вход через Keycloak. Повторите попытку."
+            return
+        }
+        perform {
+            val api = ShmApi(admin,gate,credential)
+            val allowed = withContext(Dispatchers.IO) {
+                if (api.isKeycloakAdmin()) true else { api.logout(); false }
+            }
+            if (!allowed) throw ConnectionIssue.Failure("Учетная запись не является администратором")
+            acceptLogin(LoginResult.Session(credential))
+        }
+    }
+
     fun rememberLogin(keep: Boolean) {
         if (busy || stage !in listOf(Stage.GATE, Stage.LOGIN)) return
         keepSession = keep
@@ -114,10 +149,8 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     private suspend fun resumeLogin(admin: HttpUrl) {
         val cookie = gate
         try {
-            passkeyEnabled = withContext(Dispatchers.IO) {
-                if (cookie.isEmpty()) GateClient.probePanel(admin)
-                ShmApi(admin, cookie).checkGate()
-            }
+            if (cookie.isEmpty()) withContext(Dispatchers.IO) { GateClient.probePanel(admin) }
+            prepareLogin(admin)
         } catch (e: ConnectionIssue.Gate) {
             if (external != null && external != e.origin) throw e
             val provider = GateClient(admin, e.origin)
@@ -180,6 +213,9 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         gateExpires = 0L
         keepSession = false
         passkeyEnabled = false
+        keycloakEnabled = false
+        companyName = ""
+        companyLogo = null
         error = ""
         clearSavedLogin()
         clearData()
@@ -282,7 +318,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
                 otp = false
                 gate = result.cookie
                 gateExpires = result.expires
-                passkeyEnabled = withContext(Dispatchers.IO) { ShmApi(admin, gate).checkGate() }
+                prepareLogin(admin)
                 persist()
                 if (session == null) stage = Stage.LOGIN else {
                     stage = Stage.CHECK
@@ -544,6 +580,16 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
                 page.copy(rows = page.rows.map { if (it.id == result.id) result else it })
             }
             saved()
+        }
+    }
+
+    fun changeConfigKey(change:ConfigKeyChange,complete:(String)->Unit) {
+        if (stage != Stage.READY || busy) return
+        val api = ShmApi(requireNotNull(server),gate,session)
+        perform {
+            val result = withContext(Dispatchers.IO) { api.changeKey(change) }
+            complete(result)
+            timestamp()
         }
     }
 

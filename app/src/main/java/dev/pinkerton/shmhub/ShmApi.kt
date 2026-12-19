@@ -15,6 +15,7 @@ internal const val pageSize = 25
 
 internal enum class Endpoint(val path: String) {
     CHECK("system/admin/auth"),
+    COMPANY("company"),
     LOGIN("user/auth"),
     LOGOUT("user/logout.cgi"),
     CURRENT_USER("user"),
@@ -199,6 +200,18 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
     private class ConfigWrite(override val method: String, val key: String) : Write
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
+
+    private class KeyWrite(val change:ConfigKeyChange):Write {
+        override val method = if (change.deleting) "DELETE" else "PUT"
+    }
+
+    fun changeKey(change:ConfigKeyChange) = change.apply({
+        request(Endpoint.CONFIG,mapOf("key" to change.name,"limit" to "2"))
+    },{
+        JSONObject(transfer(Endpoint.CONFIG,change.query,change.body,update=KeyWrite(change)).toString(Charsets.UTF_8))
+    })
+
+    fun isKeycloakAdmin() = keycloakAdmin(request(Endpoint.CURRENT_USER))
 
     private object SessionExit : Write { override val method = "POST" }
 
@@ -418,7 +431,10 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     ): ByteArray {
         check(endpoint != Endpoint.PROVIDER_ORDER || update is CloudWrite && update.change.action==CloudAction.BUY)
         check((endpoint == Endpoint.LOGOUT) == (update === SessionExit))
-        if (update === SessionExit) {
+        if (update is KeyWrite) {
+            check(endpoint==Endpoint.CONFIG && storage==null && consoleEnd==null &&
+                query==update.change.query && body===update.change.body)
+        } else if (update === SessionExit) {
             check(query.isEmpty() && storage == null && consoleEnd == null && body?.length() == 0)
         } else if (update is CloudWrite) {
             val change = update.change
@@ -507,11 +523,11 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                 consoleEnd != null -> "text/plain"
                 else -> "application/json"
             })
-            conn.setRequestProperty("User-Agent", "SHM-Hub/0.1 Android")
+            conn.setRequestProperty("User-Agent",hubAgent)
             conn.setRequestProperty("Cache-Control", "no-store")
             val cookie = if (update === SessionExit) sessionExitCookie(gateCookie,requireNotNull(session)) else gateCookie
             if (cookie.isNotBlank()) conn.setRequestProperty("Cookie",cookie)
-            if (endpoint != Endpoint.CHECK && endpoint != Endpoint.LOGIN && endpoint != Endpoint.PASSKEY) {
+            if (endpoint != Endpoint.CHECK && endpoint != Endpoint.COMPANY && endpoint != Endpoint.LOGIN && endpoint != Endpoint.PASSKEY) {
                 conn.setRequestProperty("session-id", session ?: throw ConnectionIssue.SignIn())
             }
             if (body != null) {
@@ -667,12 +683,15 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         return result.copy(counts = counts)
     }
 
-    fun checkGate(): Boolean {
+    fun checkGate(): PanelLogin {
         val result = request(Endpoint.CHECK)
         val methods = result.optJSONArray("data")?.optJSONObject(0) ?: result.optJSONObject("data")
         if (methods?.has("auth") != true && methods?.has("oauth2") != true && methods?.has("passkey") != true)
             fail("Не удалось подтвердить адрес SHM")
-        return methods?.optJSONObject("passkey")?.optString("enabled") in listOf("true", "1")
+        val company = try { request(Endpoint.COMPANY).firstData() }
+        catch (e:ConnectionIssue.Gate) { throw e }
+        catch (_:Exception) { null }
+        return panelLogin(requireNotNull(methods),company)
     }
 
     fun options() = passkeyOptions(server, request(Endpoint.PASSKEY))

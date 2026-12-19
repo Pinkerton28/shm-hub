@@ -34,6 +34,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
+internal enum class HubTheme(val label:String) {
+    SYSTEM("Системная"), LIGHT("Светлая"), DARK("Темная");
+    fun dark(system:Boolean) = if (this==SYSTEM) system else this==DARK
+}
+
+internal val LocalThemeChoice = staticCompositionLocalOf { HubTheme.SYSTEM to { _:HubTheme -> Unit } }
+
+@Composable
+internal fun ThemePicker() {
+    val (choice,change) = LocalThemeChoice.current
+    Pick("Тема",choice,HubTheme.entries,{ it.label },change)
+}
+
 class MainActivity : ComponentActivity() {
     private val connection by viewModels<ShmConnection>()
 
@@ -41,7 +54,20 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            val scheme = if (isSystemInDarkTheme()) darkColorScheme(
+            val prefs = remember { getSharedPreferences("hub",0) }
+            var choice by remember { mutableStateOf(HubTheme.entries.find { it.name==prefs.getString("theme",null) } ?: HubTheme.SYSTEM) }
+            val change:(HubTheme)->Unit = { value ->
+                prefs.edit { putString("theme",value.name) }
+                choice=value
+            }
+            val dark = choice.dark(isSystemInDarkTheme())
+            SideEffect {
+                androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            val scheme = if (dark) darkColorScheme(
                 primary = Color(0xFF96B4FF), background = Color(0xFF0F1727),
                 surface = Color(0xFF141F32), surfaceVariant = Color(0xFF202F46),
                 onSurfaceVariant = Color(0xFFB2BED2), onSurface = Color(0xFFF0F4FF)
@@ -51,10 +77,12 @@ class MainActivity : ComponentActivity() {
                 onSurfaceVariant = Color(0xFF52617A), onSurface = Color(0xFF11213C)
             )
             MaterialTheme(colorScheme = scheme) {
-                when (connection.stage) {
-                    Stage.DEMO -> key("demo") { Hub(null, connection::disconnect) }
-                    Stage.READY -> key("live") { Hub(connection, connection::disconnect) }
-                    else -> ShmScreen(connection, window)
+                CompositionLocalProvider(LocalThemeChoice provides (choice to change)) {
+                    when (connection.stage) {
+                        Stage.DEMO -> key("demo") { Hub(null, connection::disconnect) }
+                        Stage.READY -> key("live") { Hub(connection, connection::disconnect) }
+                        else -> ShmScreen(connection, window)
+                    }
                 }
             }
         }
