@@ -16,6 +16,13 @@ internal enum class TaskAction(val title: String, val endpoint: Endpoint, val me
 
 internal class TaskSource(val target: TaskTarget, row: JSONObject) {
     val title = if (target.kind == TaskKind.QUEUE) row.field("name") else row.child("event").field("title")
+    val ownerId = row.taskId("user_id")
+    private val directService = row.taskId("user_service_id")
+    private val linkedService = row.parsedSettings()?.taskId("user_service_id")
+    val serviceId = directService ?: linkedService
+    val conflictingService = directService != null && linkedService != null && directService != linkedService
+    val successWarning = if (serviceId == null) "Задача будет отмечена успешной без выполнения."
+        else "Команда не выполнится. Услуга может остаться в обработке даже после закрытия задачи."
     val rate = row.field("rate_limit")
     val delayed = row.field("delayed")
     val status = row.field("status")
@@ -135,7 +142,7 @@ internal class TaskChange(
                 }
                 require(patches.isNotEmpty() || payload.has("delayed")) { "Нет изменений" }
             }
-            TaskAction.SUCCESS -> summary["Результат"] = "Успех без выполнения. Может изменить статус услуги."
+            TaskAction.SUCCESS -> summary["Результат"] = requireNotNull(source).successWarning
             TaskAction.DELETE_QUEUE -> summary["Результат"] = "Все текущие задачи очереди перейдут в архив со статусом DELETED."
             else -> Unit
         }
@@ -164,6 +171,27 @@ internal class TaskGateway(
         if (data.length() == 0) return null
         return data.objects().singleOrNull()?.takeIf { it.taskId("id") == target.id }
             ?: throw ConnectionIssue.Failure("Не удалось определить запись")
+    }
+
+    private fun serviceResult(source: TaskSource): String {
+        val id = source.serviceId ?: return ""
+        val unknown = "\nНе удалось проверить статус услуги #$id."
+        if (source.conflictingService) return "\nСтатус услуги не проверен. В задаче указаны разные ID услуг."
+        val owner = source.ownerId ?: return unknown
+        val filter = JSONObject().put("user_service_id",id).put("user_id",owner)
+        // Результат задачи уже подтвержден. Ошибка чтения услуги не требует повтора команды.
+        return try {
+            val reply = fetch(Endpoint.SERVICES,mapOf("filter" to filter.toString(),"limit" to "2"))
+            val item = reply.objects("data").singleOrNull() ?: return unknown
+            if (!reply.isNull("error") || item.taskId("user_id") != owner || item.taskId("user_service_id") != id)
+                return unknown
+            val status = item.field("status").takeIf { it.isNotBlank() } ?: return unknown
+            "\nУслуга #$id · ${status.statusTitle()}"
+        } catch (e: java.util.concurrent.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            unknown
+        }
     }
 
     fun apply(change: TaskChange): String {
@@ -210,6 +238,8 @@ internal class TaskGateway(
                 TaskAction.SUCCESS -> {
                     check(state == "SUCCESS" || state == "DELAYED")
                     if (state == "SUCCESS") change.finish()
+                    val task = requireNotNull(old)
+                    return "${task.target.title} · ${state.statusTitle()}" + serviceResult(task)
                 }
                 TaskAction.RATE -> check(if (body!!.isNull("rate_limit")) saved.isNull("rate_limit") else
                     saved.field("rate_limit").toFloat() == body.getDouble("rate_limit").toFloat())

@@ -92,7 +92,7 @@ internal fun TaskForm(connection: ShmConnection, action: TaskAction, source: Tas
                 }
             }
             TaskAction.DELETE_QUEUE -> Text("Все текущие задачи очереди перейдут в архив со статусом DELETED.",color = colors.error)
-            TaskAction.SUCCESS -> Text("Считать задачу успешной без выполнения? Это может изменить статус услуги.")
+            TaskAction.SUCCESS -> Text(requireNotNull(source).successWarning, color = colors.error)
             else -> Unit
         }
     }

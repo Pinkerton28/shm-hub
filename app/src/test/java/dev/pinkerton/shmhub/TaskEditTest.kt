@@ -78,4 +78,64 @@ class TaskEditTest {
         assertThrows(ConnectionIssue.Failure::class.java) { gateway.apply(cmd) }
         assertThrows(ConnectionIssue.Failure::class.java) { cmd.claim() }
     }
+
+    private fun confirmSuccess(task: JSONObject, read: () -> JSONObject): String {
+        val change = TaskChange(TaskAction.SUCCESS,TaskSource(job,task))
+        var sent = 0
+        val gateway = TaskGateway({ endpoint,params ->
+            if (endpoint == Endpoint.JOBS) JSONObject().put("data",JSONArray().put(task))
+            else {
+                assertEquals(Endpoint.SERVICES,endpoint)
+                assertEquals(1,sent)
+                val filter = JSONObject(params.getValue("filter"))
+                assertEquals(42,filter.getInt("user_id"))
+                assertEquals(99,filter.getInt("user_service_id"))
+                read()
+            }
+        }) { _,body ->
+            sent++
+            assertEquals(7,body!!.getInt("id"))
+            JSONObject().put("data",JSONObject().put("id",7).put("status","SUCCESS"))
+        }
+        val message = gateway.apply(change)
+        assertTrue(change.closed)
+        assertThrows(ConnectionIssue.Failure::class.java) { gateway.apply(change) }
+        assertEquals(1,sent)
+        return message
+    }
+
+    private fun linkedJob() = row("PAUSED").put("user_id",42).apply {
+        getJSONObject("settings").put("user_service_id",99)
+        put("event",JSONObject().put("name","BLOCK"))
+    }
+
+    @Test fun taskSuccessAndServiceStatusAreIndependent() {
+        val jobRow = linkedJob()
+        assertTrue(TaskChange(TaskAction.SUCCESS,TaskSource(job,jobRow)).summary.getValue("Результат").contains("в обработке"))
+        for (state in listOf("PROGRESS","BLOCK","ACTIVE")) {
+            val message = confirmSuccess(jobRow) {
+                JSONObject("""{"data":[{"user_id":42,"user_service_id":99,"status":"$state"}]}""")
+            }
+            assertEquals("Задача #7 · Успешно\nУслуга #99 · ${state.statusTitle()}",message)
+        }
+    }
+
+    @Test fun missingOrUnrelatedServiceNeverInvalidatesSuccess() {
+        val task = row("FAIL").put("user_id",42).put("user_service_id",99)
+        for (reply in listOf(null,"[]","""[{"user_id":3,"user_service_id":99,"status":"ACTIVE"}]""",
+            """[{"user_id":42,"user_service_id":7,"status":"BLOCK"}]""")) {
+            val result = confirmSuccess(task) {
+                if (reply == null) throw ConnectionIssue.Failure("Нет доступа")
+                JSONObject().put("data",JSONArray(reply))
+            }
+            assertEquals("Задача #7 · Успешно\nНе удалось проверить статус услуги #99.",result)
+        }
+    }
+
+    @Test fun noLookupWithoutUnambiguousServiceAndOwner() {
+        fun result(task: JSONObject) = confirmSuccess(task) { throw AssertionError("Лишний запрос") }
+        assertEquals("Задача #7 · Успешно",result(row("FAIL")))
+        assertTrue(result(linkedJob().put("user_service_id",5)).contains("разные ID"))
+        assertTrue(result(linkedJob().apply { remove("user_id") }).contains("Не удалось"))
+    }
 }
