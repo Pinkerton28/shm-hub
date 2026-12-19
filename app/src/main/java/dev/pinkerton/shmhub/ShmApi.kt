@@ -74,6 +74,7 @@ internal enum class Endpoint(val path: String) {
     TEMPLATE_RENAME("admin/template-rename"),
     FAVORITES("admin/template-favorites"),
     EXECUTE("admin/template-execute"),
+    TEMPLATE_SERVICE("template"),
     VERSION_SAVE("admin/cloud/template/save"),
     AUTHOR("admin/cloud/template/identity"),
     SHARE_TEMPLATE("admin/cloud/template/share"),
@@ -211,7 +212,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     private class UserWrite(val id: Long) : Write { override val method = "POST" }
 
     private class KeyWrite(val change:ConfigKeyChange):Write {
-        override val method = if (change.deleting) "DELETE" else "PUT"
+        override val method = if (change.deleting) "DELETE" else if (change.arrayEdit) "POST" else "PUT"
     }
 
     fun changeKey(change:ConfigKeyChange) = change.apply({
@@ -438,6 +439,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         storage: ClientRecord.Storage? = null, consoleEnd: ((Boolean) -> Unit)? = null,
         update: Write? = null
     ): ByteArray {
+        check(endpoint != Endpoint.TEMPLATE_SERVICE || update is TemplateWrite && update.change.action==TemplateAction.RUN_SERVICE)
         check(endpoint != Endpoint.PROVIDER_ORDER || update is CloudWrite && update.change.action==CloudAction.BUY)
         check((endpoint == Endpoint.LOGOUT) == (update === SessionExit))
         if (update is KeyWrite) {
@@ -454,7 +456,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         } else if (update is TemplateWrite) {
             val change = update.change
             check(storage == null && consoleEnd == null && endpoint == change.action.endpoint && query == change.query)
-            check((body == null) == (change.action == TemplateAction.DELETE))
+            check((body == null) == (change.action in setOf(TemplateAction.DELETE,TemplateAction.RUN_SERVICE)))
             if (change.action == TemplateAction.RUN) check(body?.getLong("user_id") == change.user)
         } else if (update is AdminWrite) {
             val change = update.change
@@ -513,6 +515,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         check(storage == null || endpoint == Endpoint.STORAGE && body == null && query.isEmpty())
         check((endpoint == Endpoint.CONSOLE) == (consoleEnd != null))
         val address = when {
+            update is TemplateWrite && update.change.action==TemplateAction.RUN_SERVICE ->
+                serviceTemplateUrl(server,update.change)
             update is RecordWrite && update.method == "DELETE" -> server.newBuilder()
                 .addPathSegments("shm/v1/" + endpoint.path).addPathSegment(update.change.key)
                 .apply { for ((name,value) in query) addQueryParameter(name,value) }.build().toString()
@@ -541,7 +545,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                 conn.setRequestProperty("session-id", session ?: throw ConnectionIssue.SignIn())
             }
             if (body != null) {
-                val bytes = body.toString().toByteArray()
+                val large = (update as? RecordWrite)?.change as? StorageChange
+                val bytes = if (large?.largeJson==true) large.largePayload(body) else body.toString().toByteArray()
                 try {
                     conn.requestMethod = update?.method ?: "POST"
                     conn.doOutput = true
@@ -566,6 +571,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                 if (status==429) fail("Слишком много попыток. Попробуйте позже.")
                 fail("SHM не подтвердил действие (HTTP $status). Проверьте состояние перед повтором.")
             }
+            if (status==413 && update is RecordWrite && update.change is StorageChange)
+                fail("Сервер отклонил размер документа (HTTP 413). Вернитесь к редактированию.")
             if (update is AdminWrite && status in 400..599) {
                 if (status == 401) throw ConnectionIssue.SignIn()
                 if (status == 403) fail("Нет прав на это действие")
@@ -627,7 +634,7 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
                 if (!conn.contentType.orEmpty().startsWith("text/plain", true)) fail("SHM не вернул журнал")
                 consoleEnd(conn.getHeaderField("x-console-eof") != "0")
             }
-            val limit = if (storage == null) 4_194_304 else 16_777_216
+            val limit = if (storage == null) 4_194_304 else maxStorageBytes
             return conn.inputStream.use { input ->
                 val out = ByteArrayOutputStream()
                 val block = ByteArray(8192)

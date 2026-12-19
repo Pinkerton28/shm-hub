@@ -140,9 +140,21 @@ private fun EventInputs(connection: ShmConnection, v: MutableMap<String,String>)
     Pick("Событие *",v["name"].orEmpty(),eventNames.keys.toList(),{ eventLabel(it).ifBlank { "Выберите событие" } }) {
         v["name"] = it
     }
-    CardData(connection,0,0,fetch = { it.catalogGroups() }) { groups ->
+    var addingGroup by remember { mutableStateOf(false) }
+    var groupsRevision by remember { mutableIntStateOf(0) }
+    TextButton(onClick={ addingGroup=true },enabled=!connection.busy) { Text(ServerKind.GROUP.createTitle) }
+    if (addingGroup) ServerForm(connection,ServerKind.GROUP,null,ServerAction.CREATE,{ addingGroup=false }) { _,id ->
+        v["server_gid"]=requireNotNull(id).toString()
+        groupsRevision++
+        addingGroup=false
+    }
+    CardData(connection,0,groupsRevision,fetch = { it.catalogGroups() }) { groups ->
         val id = v["server_gid"]?.toIntOrNull() ?: 0
         val group = groups.find { it.id == id }
+        LaunchedEffect(group,groupsRevision) {
+            if (groupsRevision>0 && group?.transport!="ssh" && v["mode"]==ActionMode.COMMAND.name)
+                v["mode"]=ActionMode.SERVER.name
+        }
         Pick("Группа серверов *",id,listOf(0) + groups.map { it.id },{ key ->
             if (key == 0) "<AUTO>" else groups.find { it.id == key }?.display ?: "#$key"
         }) { key ->

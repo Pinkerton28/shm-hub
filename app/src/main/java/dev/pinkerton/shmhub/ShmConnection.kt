@@ -168,6 +168,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     internal val diagramDrafts = mutableStateMapOf<String,LayoutDraft>()
     internal val diagramHidden = mutableStateListOf<String>()
     internal var diagramEvent by mutableStateOf("")
+    internal val newDrafts = mutableStateMapOf<String,Pair<String,Document>>()
     internal val templateDrafts = mutableStateMapOf<String,Pair<String,Document>>()
     internal val openTemplates = mutableStateListOf<String>()
     private fun clearData() {
@@ -177,6 +178,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         diagramHidden.clear()
         diagramEvent = ""
         templateDrafts.clear()
+        newDrafts.clear()
         openTemplates.clear()
         clearOverview()
     }

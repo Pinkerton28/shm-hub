@@ -123,6 +123,7 @@ internal enum class TemplateAction(val title:String,val endpoint:Endpoint,val me
     CLONE("Клонировать",Endpoint.TEMPLATES,"PUT"), RENAME("Переименовать",Endpoint.TEMPLATE_RENAME),
     DELETE("Удалить локальный шаблон",Endpoint.TEMPLATES,"DELETE"),
     FAVORITE("Избранное",Endpoint.FAVORITES), RUN("Выполнить",Endpoint.EXECUTE),
+    RUN_SERVICE("Выполнить для услуги",Endpoint.TEMPLATE_SERVICE,"GET"),
     VERSION("Сохранить версию",Endpoint.VERSION_SAVE,"PUT"), AUTHOR("Логин автора",Endpoint.AUTHOR),
     SHARE("Управление доступом",Endpoint.SHARE_TEMPLATE), UNPUBLISH("Снять с публикации",Endpoint.UNPUBLISH),
     VOTE("Оценить",Endpoint.VOTE), TRACK("Проверять обновления",Endpoint.TRACKING),
@@ -132,9 +133,14 @@ internal enum class TemplateAction(val title:String,val endpoint:Endpoint,val me
 internal class TemplateChange(val action:TemplateAction,val original:LiveTemplate? = null,
     val next:LiveTemplate? = null,val target:String = "",val favorite:Boolean = false,
     val user:Long? = null,val dry:Boolean = true,val arguments:JSONObject = JSONObject(),
-    val remote:JSONObject? = null,val details:Map<String,String> = emptyMap()) : ReviewedChange {
+    val remote:JSONObject? = null,val details:Map<String,String> = emptyMap(),val service:Long? = null) : ReviewedChange {
     val id = original?.id ?: next?.id.orEmpty()
-    val query = if (action == TemplateAction.DELETE) mapOf("id" to id) else emptyMap()
+    val query = when (action) {
+        TemplateAction.DELETE -> mapOf("id" to id)
+        TemplateAction.RUN_SERVICE -> mapOf("user_id" to user.toString(),"usi" to service.toString(),
+            "format" to "default","dry_run" to if (dry) "1" else "0")
+        else -> emptyMap()
+    }
     private val sent = AtomicBoolean()
     var result:String? = null
     override val summary = linkedMapOf("Действие" to action.title)
@@ -151,7 +157,13 @@ internal class TemplateChange(val action:TemplateAction,val original:LiveTemplat
             TemplateAction.SAVE -> require(original != null && original.id == next?.id)
             TemplateAction.DELETE -> require(original != null)
             TemplateAction.FAVORITE -> summary["Избранное"] = if (favorite) "Добавить" else "Убрать"
-            TemplateAction.RUN -> {
+            TemplateAction.RUN,TemplateAction.RUN_SERVICE -> {
+                if (action==TemplateAction.RUN_SERVICE) {
+                    require(service!=null && service>0 && validTemplatePath(id) && arguments.length()==0) {
+                        "Проверьте ID услуги и путь шаблона"
+                    }
+                    summary["ID услуги пользователя"]="#$service"
+                }
                 require(original != null && user != null && user > 0) { "Выберите пользователя" }
                 summary["Пользователь"] = "#$user"
                 summary["Режим"] = if (dry) "Тестовый (dry_run)" else "Выполнение с возможными изменениями"
@@ -169,7 +181,7 @@ internal class TemplateChange(val action:TemplateAction,val original:LiveTemplat
     }
     fun body():JSONObject? = when (action) {
         TemplateAction.CREATE,TemplateAction.CLONE,TemplateAction.SAVE -> requireNotNull(next).body()
-        TemplateAction.DELETE -> null
+        TemplateAction.DELETE,TemplateAction.RUN_SERVICE -> null
         TemplateAction.FAVORITE -> JSONObject().put("id",id).put("favorite",if (favorite) 1 else 0)
         TemplateAction.RENAME -> JSONObject().put("id",id).put("new_id",target)
         TemplateAction.RUN -> JSONObject().put("id",id).put("vars",arguments).put("user_id",user).put("dry_run",dry)
@@ -200,11 +212,18 @@ internal class TemplateGateway(
             val path = if (a == TemplateAction.RENAME) c.target else requireNotNull(c.next).id
             if (find(path) != null) throw ConnectionIssue.Failure("Шаблон с таким именем уже существует")
         }
-        if (a == TemplateAction.RUN) userRow(requireNotNull(c.user),fetch)
+        if (a == TemplateAction.RUN || a == TemplateAction.RUN_SERVICE) userRow(requireNotNull(c.user),fetch)
+        if (a == TemplateAction.RUN_SERVICE) {
+            val filter = JSONObject().put("user_service_id",c.service).put("user_id",c.user)
+            val item = fetch(Endpoint.SERVICES,mapOf("filter" to filter.toString(),"limit" to "2"))
+                .objects("data").singleOrNull()
+            if (item==null || item.taskId("user_id")!=c.user || item.taskId("user_service_id")!=c.service)
+                throw ConnectionIssue.Failure("Услуга не найдена у выбранного пользователя")
+        }
         try {
             val reply = write(c,c.body())
             val r = reply.templatePayload()
-            check(reply.optInt("status",200) in 200..299 && reply.isNull("error") && (a == TemplateAction.RUN || r.isNull("error")))
+            check(reply.optInt("status",200) in 200..299 && reply.isNull("error") && (a in setOf(TemplateAction.RUN,TemplateAction.RUN_SERVICE) || r.isNull("error")))
             return when (a) {
                 TemplateAction.CREATE,TemplateAction.CLONE,TemplateAction.SAVE -> {
                     val expected = requireNotNull(c.next)
@@ -238,7 +257,7 @@ internal class TemplateGateway(
                     check((c.id in favorites()) == c.favorite)
                     if (c.favorite) "Добавлено в избранное" else "Удалено из избранного"
                 }
-                TemplateAction.RUN -> {
+                TemplateAction.RUN,TemplateAction.RUN_SERVICE -> {
                     val output = reply.getJSONArray("data").get(0)
                     c.result = when (output) {
                         is JSONObject -> output.toString(2)
@@ -315,4 +334,12 @@ internal fun moveTemplateState(item:LiveTemplate, target:String,
     if (index >= 0) {
         if (target in open) open.removeAt(index) else open[index] = target
     }
+}
+
+internal fun serviceTemplateUrl(server:okhttp3.HttpUrl,change:TemplateChange):String {
+    require(change.action==TemplateAction.RUN_SERVICE && validTemplatePath(change.id))
+    return server.newBuilder().addPathSegments("shm/v1/template").apply {
+        change.id.split('/').forEach { addPathSegment(it) }
+        change.query.forEach { (key,value) -> addQueryParameter(key,value) }
+    }.build().toString()
 }

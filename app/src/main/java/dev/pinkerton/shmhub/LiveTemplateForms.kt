@@ -37,7 +37,19 @@ internal fun TemplatePicker(connection:ShmConnection,label:String,value:String,c
 
 @Composable
 internal fun LiveEditor(connection:ShmConnection,path:String,close:()->Unit,saved:(String)->Unit) {
-    if (path.isEmpty()) CodeSession(connection,null,close,saved)
+    if (path.isEmpty()) {
+        var chosen by remember { mutableStateOf(if (connection.newDrafts.isEmpty()) java.util.UUID.randomUUID().toString() else "") }
+        if (chosen.isEmpty()) HubOverlay("Новый шаблон",close,true,secure=true) {
+            HubAction({ chosen=java.util.UUID.randomUUID().toString() },Modifier.fillMaxWidth()) { Text("Создать новый") }
+            Label("Продолжить черновик")
+            Group {
+                connection.newDrafts.entries.forEachIndexed { index,(id,entry) ->
+                    Item(entry.first.ifBlank { "Без имени · ${index+1}" },entry.second.language,
+                        "${entry.second.text.length} симв.") { chosen=id }
+                }
+            }
+        } else CodeSession(connection,null,close,saved,chosen)
+    }
     else HubOverlay(path,close,false,secure=true) {
         CardData(connection,0,0,fetch = { it.templates().find(path) ?: throw ConnectionIssue.Failure("Шаблон не найден") }) {
             CodeSession(connection,it,close,saved)
@@ -46,11 +58,11 @@ internal fun LiveEditor(connection:ShmConnection,path:String,close:()->Unit,save
 }
 
 @Composable
-private fun CodeSession(connection:ShmConnection,original:LiveTemplate?,close:()->Unit,saved:(String)->Unit) {
+private fun CodeSession(connection:ShmConnection,original:LiveTemplate?,close:()->Unit,saved:(String)->Unit,newId:String="") {
     val path = original?.id.orEmpty()
-    val draft = connection.templateDrafts[path]
+    val draft = if (original==null) connection.newDrafts[newId] else connection.templateDrafts[path]
     var review by remember { mutableStateOf<LiveTemplate?>(null) }
-    var stale by remember { mutableStateOf(draft != null && draft.first != original?.version) }
+    var stale by remember { mutableStateOf(original!=null && draft != null && draft.first != original.version) }
     if (stale) {
         HubOverlay("Шаблон изменился",close,false,secure = true) {
             Caption("Сравните последнюю версию с черновиком перед продолжением.")
@@ -60,10 +72,12 @@ private fun CodeSession(connection:ShmConnection,original:LiveTemplate?,close:()
         }
         return
     }
-    TemplateCode(path,original?.text.orEmpty(),original?.language ?: defaultSyntax,draft?.second,close,true,{ doc ->
-        if (doc == null) connection.templateDrafts.remove(path)
-        else connection.templateDrafts[path] = requireNotNull(original).version to doc
-    }) { id,doc ->
+    TemplateCode(path,original?.text.orEmpty(),original?.language ?: defaultSyntax,draft?.second,close,true,{ name,doc ->
+        if (original==null) {
+            if (doc==null) connection.newDrafts.remove(newId) else connection.newDrafts[newId]=name to doc
+        } else if (doc == null) connection.templateDrafts.remove(path)
+        else connection.templateDrafts[path] = original.version to doc
+    },if (original==null) draft?.first.orEmpty() else path) { id,doc ->
         val meta = original?.meta?.copyJson() ?: JSONObject()
         meta.put("editor_language",syntaxNames.entries.first { it.value == doc.language }.key)
         review = LiveTemplate(id,doc.text,original?.settings ?: JSONObject(),meta)
@@ -71,7 +85,7 @@ private fun CodeSession(connection:ShmConnection,original:LiveTemplate?,close:()
     review?.let { next ->
         val action = if (original == null) TemplateAction.CREATE else TemplateAction.SAVE
         RecordForm(connection,"Сохранить код",false,original == null,{ review = null },{
-            connection.templateDrafts.remove(path)
+            if (original==null) connection.newDrafts.remove(newId) else connection.templateDrafts.remove(path)
             saved(next.id)
         },{ TemplateChange(action,original,next) }) {
             FieldRow("Шаблон",next.id)
@@ -130,7 +144,7 @@ internal fun LocalTemplateActions(connection:ShmConnection,id:String,favorites:S
             Item("Удалить локальный шаблон",error = true) { mode = "delete" }
         }
         when (mode) {
-            "edit" -> CodeSession(connection,item,close) { done("Сохранено · $it") }
+            "edit" -> CodeSession(connection,item,close,{ done("Сохранено · $it") })
             "fields","run" -> LaunchFields(connection,item,mode=="run",close,done)
             "version" -> SaveCloudVersion(connection,item,close,done)
             "" -> Unit
@@ -212,11 +226,13 @@ private fun LaunchFields(connection:ShmConnection,item:LiveTemplate,run:Boolean,
     var selecting by remember { mutableStateOf<String?>(null) }
     var owner by remember { mutableStateOf<Long?>(null) }
     var dry by remember { mutableStateOf(true) }
+    var byService by remember { mutableStateOf(false) }
+    var usi by remember { mutableStateOf("") }
     var cmd by remember { mutableStateOf<TemplateChange?>(null) }
     var output by remember { mutableStateOf<String?>(null) }
     if (output != null) {
         HubOverlay("Результат выполнения",close,false,secure=true) {
-            Caption("${item.id} · #$owner")
+            Caption(joinInfo(item.id,"#$owner",if (byService) "US ID $usi" else ""))
             TemplateOutput(output.orEmpty(),item.format)
         }
         return
@@ -224,15 +240,23 @@ private fun LaunchFields(connection:ShmConnection,item:LiveTemplate,run:Boolean,
     RecordForm(connection,if (run) "Выполнить" else "Форма выполнения",false,false,close,{
         if (run) output = cmd?.result else done(it)
     },{
-        if (run) TemplateChange(TemplateAction.RUN,item,user=owner,dry=dry,arguments=item.arguments(values)).also { cmd = it }
+        if (run && byService) TemplateChange(TemplateAction.RUN_SERVICE,item,user=owner,dry=dry,
+            service=usi.toLongOrNull()).also { cmd=it }
+        else if (run) TemplateChange(TemplateAction.RUN,item,user=owner,dry=dry,arguments=item.arguments(values)).also { cmd = it }
         else TemplateChange(TemplateAction.SAVE,item,item.withForm(fields,values),details=mapOf("Параметры" to fields.joinToString { it.key }))
     }) {
         if (run) {
             Group { Item("Выполнить для",owner?.let { "#$it" } ?: "Выберите пользователя") { selecting = "" } }
+            Flag("Выполнить для услуги",byService) { byService=it }
+            if (byService) {
+                HubField(usi,{ usi=it.filter(Char::isDigit).take(18) },label="ID услуги пользователя (usi)",
+                    keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Number))
+                Caption("Запуск с usi использует настройки сохраненного шаблона без параметров формы.")
+            }
             Flag("Тестовый запуск (dry_run)",dry) { dry = it }
             Caption("Даже при dry_run шаблон может обращаться к внешним сервисам.")
         } else TextButton(onClick = { index = -1 }) { Text("Добавить параметр") }
-        fields.forEachIndexed { pos,f ->
+        if (!byService) fields.forEachIndexed { pos,f ->
             val value = values[f.key] ?: if (f in item.fields) item.initial(f) else f.initial
             val label = f.label + if (f.required) " *" else ""
             if (!run) Group {
@@ -261,7 +285,7 @@ private fun LaunchFields(connection:ShmConnection,item:LiveTemplate,run:Boolean,
         }
         selecting?.let { key ->
             SelectRecordUser(connection,"Пользователь",{ selecting=null }) {
-                if (key.isEmpty()) owner=it else values[key]=it.toString()
+                if (key.isEmpty()) { if (owner!=it) usi=""; owner=it } else values[key]=it.toString()
                 selecting=null
             }
         }

@@ -83,7 +83,7 @@ fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) 
     val source = demo.directory.templates[template].orEmpty()
     val syntax = demo.directory.syntax[template] ?: languages.first()
     val draft = demo.directory.drafts[template]
-    TemplateCode(template,source,syntax,draft,close,false,{ doc ->
+    TemplateCode(template,source,syntax,draft,close,false,{ _,doc ->
         val drafts = demo.directory.drafts
         demo.directory = demo.directory.copy(drafts = if (doc == null) drafts - template else drafts + (template to doc))
     }) { id,doc ->
@@ -95,8 +95,8 @@ fun TemplateForm(template: String, close: () -> Unit, onSave: (String) -> Unit) 
 
 @Composable
 internal fun TemplateCode(template:String,source:String,syntax:String,draft:Document?,close:()->Unit,
-                          secure:Boolean,stash:(Document?)->Unit,submit:(String,Document)->Unit) {
-    var name by rememberSaveable { mutableStateOf(template) }
+                          secure:Boolean,stash:(String,Document?)->Unit,initialName:String=template,submit:(String,Document)->Unit) {
+    var name by rememberSaveable { mutableStateOf(initialName) }
     var code by if (secure) remember { mutableStateOf(TextFieldValue(draft?.text ?: source)) }
         else rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(draft?.text ?: source)) }
     var language by rememberSaveable { mutableStateOf(draft?.language ?: syntax) }
@@ -188,12 +188,12 @@ internal fun TemplateCode(template:String,source:String,syntax:String,draft:Docu
     }
     if (picker) ChoiceSheet("Подсветка", language, languages, { it }, { picker = false }) { language = it }
     if (discard) Form("Несохранённые изменения", "Закрыть без сохранения", { discard = false }, {
-        stash(null)
+        stash(name,null)
         close()
     }, bottom = true) {
         Text(name.ifBlank { "Новый шаблон" })
-        if (template.isNotEmpty()) HubAction(onClick = {
-            stash(Document(code.text,language))
+        if (secure || template.isNotEmpty()) HubAction(onClick = {
+            stash(name,Document(code.text,language))
             close()
         }, secondary = true) { Text("Сохранить черновик") }
     }
@@ -305,7 +305,7 @@ private fun SourceLines(lines: List<String>, syntax: String, follow: Boolean) {
 }
 
 @Composable
-private fun ColumnScope.CodeInput(code: TextFieldValue, language: String, requester: FocusRequester,
+internal fun ColumnScope.CodeInput(code: TextFieldValue, language: String, requester: FocusRequester,
                                   update: (TextFieldValue) -> Unit) {
     val style = TextStyle(fontFamily = FontFamily.Monospace, color = codeText, fontSize = 14.sp, lineHeight = 22.sp)
     val transformation = remember(language) {

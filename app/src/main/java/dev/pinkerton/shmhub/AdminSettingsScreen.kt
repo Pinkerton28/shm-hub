@@ -32,6 +32,7 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
     var revision by remember { mutableIntStateOf(0) }
     var operation by remember { mutableStateOf<AdminDialog?>(null) }
     var creating by remember { mutableStateOf(false) }
+    var arrayEditor by remember { mutableStateOf<SettingsBlock?>(null) }
     var removing by remember { mutableStateOf<SettingsBlock?>(null) }
     var editor by remember { mutableStateOf<ConfigEdit?>(null) }
     var saved by remember { mutableStateOf("") }
@@ -112,7 +113,7 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
                         }
                         if (filtered.isEmpty()) item { Item("Нет данных") }
                         items(filtered) { section ->
-                            SettingsSection(section, open, connection,{ removing=section }) {
+                            SettingsSection(section, open, connection,{ removing=section },{ arrayEditor=section }) {
                                 saved = ""
                                 editor = it
                             }
@@ -121,6 +122,20 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
                     }
                 }
             }
+        }
+    }
+    arrayEditor?.let { section ->
+        var json by remember(section) { mutableStateOf(markArray(requireNotNull(section.json)).toString(2)) }
+        RecordForm(connection,"Изменить массив",false,false,{ arrayEditor=null },{
+            saved=it
+            arrayEditor=null
+            revision++
+        },{
+            ConfigKeyChange(section.title,section.keyVersion,json,arrayEdit=true)
+        }) {
+            FieldRow("Ключ",section.title)
+            Caption("Не перемещайте и не удаляйте скрытые значения. Они сохраняются на прежних местах.")
+            ContentField("Значение",json,true) { json=it }
         }
     }
     if (creating || removing!=null) {
@@ -151,7 +166,7 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
 }
 
 @Composable
-private fun SettingsSection(section: SettingsBlock, open: Open, connection: ShmConnection, remove:()->Unit, edit: (ConfigEdit) -> Unit) {
+private fun SettingsSection(section: SettingsBlock, open: Open, connection: ShmConnection, remove:()->Unit, editArray:()->Unit, edit: (ConfigEdit) -> Unit) {
     var source by remember(section) { mutableStateOf<String?>(null) }
     var document by remember(section) { mutableStateOf<Setting?>(null) }
     val json = section.json
@@ -165,6 +180,10 @@ private fun SettingsSection(section: SettingsBlock, open: Open, connection: ShmC
             section.editors.singleOrNull()?.let { form ->
                 IconButton(onClick = { edit(form) }) { Icon(Icons.Default.Edit, "Изменить ${form.title}") }
             }
+            if (json.startsWith("[") && section.keyVersion!=null && !section.title.startsWith("_"))
+                IconButton(onClick=editArray,enabled=!connection.busy) {
+                    Icon(Icons.Default.Edit,"Изменить массив ${section.title}")
+                }
             if (section.keyVersion!=null && !section.title.startsWith("_"))
                 IconButton(onClick=remove,enabled=!connection.busy) {
                     Icon(Icons.Default.Delete,"Удалить ${section.title}",tint=colors.error)

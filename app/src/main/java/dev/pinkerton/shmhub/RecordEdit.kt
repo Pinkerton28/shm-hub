@@ -67,11 +67,17 @@ internal class StorageChange(
         require(user > 0 && key.validKey()) { "Проверьте название (до 32 символов) и пользователя" }
         if (original != null) {
             require(original.owner == user && original.name == key && original.json == json && file != null)
-            require(delete || json && file.singlePage) { "Изменение доступно только для JSON до 2 МиБ" }
+            require(delete || json && file.json) { "Изменение доступно только для JSON" }
         }
         if (delete) require(original != null && confirmation == "delete") { "Введите delete" }
     }
-    val value = if (delete) null else if (json) recordJson(content) else content
+    val largeJson = !delete && json && content.length>chunkThreshold
+    val value = if (delete || largeJson) null else if (json) recordJson(content) else content
+    fun largePayload(body:JSONObject):ByteArray {
+        require(largeJson && !body.has("data"))
+        val prefix=body.toString().dropLast(1)+",\"data\":"
+        return (prefix+content+"}").toByteArray()
+    }
     override val query = if (method == "POST") emptyMap() else mapOf("user_id" to user.toString())
     override val summary = mapOf("Пользователь" to "#$user", "Название" to key,
         "Тип данных" to if (json) "JSON" else "Текст")
@@ -195,6 +201,9 @@ internal class RecordGateway(
 
     fun apply(change: RecordChange): String {
         change.claim()
+        val fingerprint = if (change is StorageChange && change.largeJson) try {
+            storageJsonVersion(change.content)
+        } catch (e:IllegalArgumentException) { throw ConnectionIssue.Failure(e.message.orEmpty()) } else null
         val body = change.body(checkBefore(change))
         try {
             val reply = write(change,body)
@@ -210,7 +219,9 @@ internal class RecordGateway(
                     val saved = requireNotNull(find(change)).storageRecord()
                     check(saved.owner == change.user && saved.name == change.key && saved.json == change.json)
                     val bytes = download(saved).bytes
-                    if (change.json) {
+                    if (fingerprint!=null) {
+                        check(storageJsonVersion(bytes.toString(Charsets.UTF_8)).contentEquals(fingerprint))
+                    } else if (change.json) {
                         val actual = recordJson(bytes.toString(Charsets.UTF_8))
                         check(configVersion(JSONObject().put("data",actual)) == configVersion(JSONObject().put("data",change.value)))
                     } else check(bytes.contentEquals(change.content.toByteArray()))

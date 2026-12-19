@@ -10,6 +10,8 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,12 +58,14 @@ private fun TableScreen(connection:ShmConnection,source:TableSource,open:Open,cl
     var error by remember(options) { mutableStateOf("") }
     var popup by remember { mutableStateOf("") }
     var record by remember { mutableStateOf<ClientRecord?>(null) }
+    var quick by remember { mutableStateOf<Long?>(null) }
+    var operation by remember { mutableStateOf<ProfileAction?>(null) }
     var message by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(true) }
     val lifecycle=LocalLifecycleOwner.current.lifecycle
     val horizontal=rememberScrollState()
     val vertical=rememberLazyListState()
-    val paused=popup.isNotEmpty() || record!=null
+    val paused=popup.isNotEmpty() || record!=null || quick!=null
     fun update(next:GridOptions) {
         state.options=next
         popup=""
@@ -94,7 +98,7 @@ private fun TableScreen(connection:ShmConnection,source:TableSource,open:Open,cl
                 }
                 if (state.seconds==0 || !received) break
                 delay(state.seconds*1000L)
-                snapshotFlow { record==null && popup.isEmpty() && !vertical.isScrollInProgress && !horizontal.isScrollInProgress }.first { it }
+                snapshotFlow { record==null && quick==null && popup.isEmpty() && !vertical.isScrollInProgress && !horizontal.isScrollInProgress }.first { it }
             } while (true)
         }
     }
@@ -136,6 +140,7 @@ private fun TableScreen(connection:ShmConnection,source:TableSource,open:Open,cl
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth()) else Spacer(Modifier.height(4.dp))
         Column(Modifier.weight(1f).fillMaxWidth().horizontalScroll(horizontal)) {
             Row(Modifier.background(colors.surfaceVariant)) {
+                if (source.endpoint==Endpoint.USERS) Spacer(Modifier.width(52.dp))
                 for (col in columns) {
                     val icon=if (options.sort==col.key) (if (options.descending) " ↓" else " ↑") else ""
                     Box(Modifier.width((layout.widths[col.key] ?: 150).dp).height(54.dp)
@@ -157,6 +162,13 @@ private fun TableScreen(connection:ShmConnection,source:TableSource,open:Open,cl
                                 line.configKey!=null -> selectKey(line.configKey)
                             }
                         },verticalAlignment=Alignment.CenterVertically) {
+                        if (source.endpoint==Endpoint.USERS) {
+                            val id=profileNumber(line.route.orEmpty())
+                            TextButton(onClick={ quick=id },enabled=id!=null && !loading,
+                                modifier=Modifier.width(52.dp),contentPadding=PaddingValues(0.dp)) {
+                                Text("•••",Modifier.semantics { contentDescription="Действия пользователя #$id" })
+                            }
+                        }
                         for (col in columns) {
                             Box(Modifier.width((layout.widths[col.key] ?: 150).dp).height(58.dp).padding(horizontal=10.dp),
                                 contentAlignment=Alignment.CenterStart) {
@@ -215,6 +227,29 @@ private fun TableScreen(connection:ShmConnection,source:TableSource,open:Open,cl
             }
         }
     }
+    quick?.let { id ->
+        fun dismiss() { operation=null; quick=null }
+        val action=operation
+        if (action==null) HubOverlay("Пользователь #$id",::dismiss,true,secure=true) {
+            Group {
+                Item("Профиль") { dismiss(); open("user:$id") }
+                Item("Начислить платеж") { operation=ProfileAction.PAY }
+                Item("Начислить бонус") { operation=ProfileAction.BONUS }
+            }
+        } else {
+            var profile by remember(id) { mutableStateOf<UserProfile?>(null) }
+            val user=profile
+            if (user==null) HubOverlay(action.title,::dismiss,true,secure=true) {
+                CardData(connection,id,0,fetch={ it.profile(id) }) { loaded ->
+                    LaunchedEffect(loaded) { profile=loaded }
+                }
+            } else UserActionForm(connection,user,action,::dismiss) { result,_ ->
+                message=result.message
+                dismiss()
+                reload++
+            }
+        }
+    }
     record?.let { row ->
         ClientRecordScreen(connection,row,open,{ message=it; record=null; reload++ }) { record=null }
     }
@@ -230,7 +265,7 @@ private fun GridFilters(source:TableSource,options:GridOptions,close:()->Unit,ap
         apply(next)
     }) {
         Flag("Точное совпадение",exact) { exact=it }
-        Caption("Условия применяются вместе. Внутри JSON и комментариев поиск по фрагменту.")
+        Caption("Условия применяются вместе. Для Settings, комментариев, Event, Response и значения конфигурации всегда ищется фрагмент.")
         if (source.fixed.isNotEmpty()) Caption("Условия исходного списка сохраняются. Чтобы изменить их, вернитесь назад.")
         TextButton(onClick={ draft.clear() }) { Text("Очистить все") }
         for (f in source.columns.filter { source.filterable(it.key) }) {

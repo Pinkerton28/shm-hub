@@ -65,6 +65,14 @@ internal data class TableSource(val endpoint:Endpoint,val scope:ReadQuery?=null,
     fun calculated(key:String) = endpoint==Endpoint.USERS && key=="phone" || endpoint==Endpoint.EVENTS && key=="category"
 }
 
+// В 3.10.0 сравнение JSON-колонки через "=" может вернуть все строки.
+// Сравниваем структуру на устройстве до разбиения по страницам.
+internal val exactDocumentFields=setOf("data","rules","config","args","response_error")
+internal fun documentMatchKey(value:Any?):String {
+    val parsed=if (value is String) runCatching { recordJson(value) }.getOrDefault(value) else value
+    return configVersion(JSONObject().put("data",parsed ?: JSONObject.NULL))
+}
+
 internal data class GridOptions(
     val sort:String="",val descending:Boolean=false,val filters:Map<String,String> = emptyMap(),
     val exact:Boolean=false,val size:Int=50,val offset:Int=0
@@ -83,12 +91,13 @@ internal data class GridOptions(
         if (source.owner!=null) filter.put("user_id",source.owner)
         for ((key,value) in filters) {
             require(source.filterable(key) && value.isNotBlank() && value.length<=128) { "Проверьте фильтр «$key»" }
-            if (source.calculated(key)) continue
+            if (source.calculated(key) || exact && key in exactDocumentFields) continue
             val path=source.path(key)
             val term=if (path=="event.name") value.uppercase() else value
             val condition:Any = when {
-                key in setOf("settings","comment","event","response","value","data","rules","config","args","response_error") -> searchPattern(term)
+                key in setOf("settings","comment","event","response","value") -> searchPattern(term)
                 exact || source.choices(key).isNotEmpty() -> JSONObject().put("=",term)
+                key in setOf("data","rules","config","args","response_error") -> searchPattern(term)
                 else -> containsFilter(term)
             }
             if ('.' in path) {
@@ -178,7 +187,9 @@ private fun gridLine(source:TableSource,row:JSONObject):GridLine {
 // phone появляется в SHM после SQL-запроса, категория события находится в settings.
 // Для этих полей сначала собираем все подходящие страницы, иначе сортировка обманет на границе страниц.
 internal suspend fun gridPage(source:TableSource,options:GridOptions,fetch:(Endpoint,Map<String,String>)->JSONObject):GridPage {
-    val local=source.calculated(options.sort) || options.filters.keys.any(source::calculated)
+    val documents=if (options.exact) options.filters.filterKeys { it in exactDocumentFields }
+        .mapValues { documentMatchKey(it.value) } else emptyMap()
+    val local=documents.isNotEmpty() || source.calculated(options.sort) || options.filters.keys.any(source::calculated)
     val lines=mutableListOf<GridLine>()
     var start=if (local) 0 else options.offset
     var total:Int
@@ -193,6 +204,7 @@ internal suspend fun gridPage(source:TableSource,options:GridOptions,fetch:(Endp
             val row=data.getJSONObject(index)
             val owner=source.owner ?: source.scope?.subject ?: source.fixed["user_id"]?.toLongOrNull()
             if (owner!=null && row.taskId("user_id")!=owner) throw ConnectionIssue.Failure("Пользователь не совпадает")
+            if (documents.any { (key,expected) -> documentMatchKey(row.opt(key))!=expected }) continue
             if (local && options.filters.any { (key,value) ->
                 if (!source.calculated(key)) false else {
                     val cell=if (key=="phone") row.field(key) else row.child("settings").field("category")

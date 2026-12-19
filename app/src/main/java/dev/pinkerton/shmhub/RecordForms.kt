@@ -43,7 +43,7 @@ internal fun CreateRecord(connection: ShmConnection, section: ReadSection, owner
 internal fun RecordActions(connection: ShmConnection, item: ClientRecord, file: StorageContent?, done: (String) -> Unit) {
     var deleting by remember { mutableStateOf<Boolean?>(null) }
     Row(Modifier.fillMaxWidth(),horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        if (item !is ClientRecord.Storage || item.json && file?.singlePage == true)
+        if (item !is ClientRecord.Storage || item.json && file!=null)
             HubAction({ deleting = false },Modifier.weight(1f),enabled = !connection.busy) { Text("Изменить") }
         HubAction({ deleting = true },Modifier.weight(1f),danger = true,enabled = !connection.busy) { Text("Удалить") }
     }
@@ -67,8 +67,15 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
     var sent by remember { mutableStateOf(false) }
     val busy = connection.busy
     val focus = LocalFocusManager.current
+    val backToJson = sent && !busy && (review as? StorageChange)?.let { it.json && it.method!="DELETE" } == true
     fun leave() {
         if (sent && busy) return
+        if (backToJson) {
+            error=connection.error
+            sent=false
+            review=null
+            return
+        }
         if (review == null || sent) close() else review = null
     }
     HubOverlay(title,::leave,bottom = delete,secure = true,footer = {
@@ -77,7 +84,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
         if (issue.isNotBlank()) Text(issue,Modifier.padding(12.dp),color = colors.error)
         Row(Modifier.fillMaxWidth().padding(14.dp),horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HubAction(::leave,Modifier.weight(1f),secondary = true,enabled = !sent || !busy) {
-                Text(if (sent) "Закрыть" else if (review == null) "Отмена" else "Назад")
+                Text(if (backToJson) "К тексту" else if (sent) "Закрыть" else if (review == null) "Отмена" else "Назад")
             }
             if (!sent) HubAction({
                 focus.clearFocus()
@@ -123,7 +130,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                         DiagramAction.REFRESH -> "Обновить"
                     }
                     review is TemplateChange -> when ((review as TemplateChange).action) {
-                        TemplateAction.RUN -> "Выполнить"
+                        TemplateAction.RUN,TemplateAction.RUN_SERVICE -> "Выполнить"
                         TemplateAction.CREATE,TemplateAction.CLONE -> "Создать"
                         TemplateAction.RENAME -> "Переименовать"
                         TemplateAction.SHARE -> "Применить"
@@ -163,6 +170,7 @@ internal fun RecordForm(connection: ShmConnection, title: String, delete: Boolea
                 "Событие будет удалено без возможности восстановления." else "Услуга перейдет в удаленные.",color = colors.error)
             else if (delete) Text(if (change is PromoChange) "Удаление затронет и историю использования этого кода."
                 else "Это действие нельзя отменить.",color = colors.error)
+            else if (change is StorageChange && change.largeJson) FieldRow("JSON","Сохранить весь документ · ${change.content.length} симв.")
             else if (change is StorageChange) Group {
                 DocumentRow(change.key,"Данные",change.content,if (change.json) "JSON" else "Текст")
             }
@@ -185,7 +193,11 @@ private fun StorageForm(connection: ShmConnection, owner: Long, item: ClientReco
                         delete: Boolean, close: () -> Unit, done: (String) -> Unit) {
     var name by remember { mutableStateOf(item?.name.orEmpty()) }
     var json by remember { mutableStateOf(item?.json ?: false) }
-    var text by remember { mutableStateOf(file?.text.orEmpty()) }
+    var text by remember { mutableStateOf(when {
+        file==null || delete -> ""
+        file.singlePage -> file.text
+        else -> file.bytes.toString(Charsets.UTF_8)
+    }) }
     var confirmation by remember { mutableStateOf("") }
     val title = when {
         delete -> "Удалить запись?"
@@ -205,6 +217,7 @@ private fun StorageForm(connection: ShmConnection, owner: Long, item: ClientReco
         }
         if (delete) HubField(confirmation,{ confirmation = it },label = "Введите delete",
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
+        else if (json && text.length>chunkThreshold) LargeJsonField(text) { text=it }
         else ContentField(if (json) "JSON данные" else "Данные",text,json) { text = it }
     }
 }
