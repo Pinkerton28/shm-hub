@@ -15,6 +15,11 @@ internal const val pageSize = 25
 
 internal enum class Endpoint(val path: String) {
     CHECK("system/admin/auth"),
+    PANEL_CONFIG("config.js"),
+    PANEL_VERSION("version.json"),
+    SYSTEM_VERSION("admin/system/version"),
+    CLIENT_DOCS("swagger.json"),
+    ADMIN_DOCS("swagger_admin.json"),
     COMPANY("company"),
     LOGIN("user/auth"),
     LOGOUT("user/logout.cgi"),
@@ -137,6 +142,10 @@ private fun fail(message: String): Nothing = throw ConnectionIssue.Failure(messa
 private fun encode(value: String) = URLEncoder.encode(value, "UTF-8")
 
 internal fun endpointUrl(server: HttpUrl, endpoint: Endpoint, query: Map<String, String> = emptyMap()): String {
+    if (endpoint==Endpoint.PANEL_CONFIG || endpoint==Endpoint.PANEL_VERSION) {
+        require(query.isEmpty())
+        return server.origin()+"/"+endpoint.path
+    }
     val suffix = query.entries.joinToString("&") { encode(it.key) + "=" + encode(it.value) }
     val prefix = if (endpoint in setOf(Endpoint.CONSOLE,Endpoint.MAIL_TEST,Endpoint.LOGOUT)) "shm" else "shm/v1"
     return "${server.origin()}/$prefix/${endpoint.path}" + if (suffix.isBlank()) "" else "?$suffix"
@@ -527,7 +536,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             conn.setRequestProperty("Cache-Control", "no-store")
             val cookie = if (update === SessionExit) sessionExitCookie(gateCookie,requireNotNull(session)) else gateCookie
             if (cookie.isNotBlank()) conn.setRequestProperty("Cookie",cookie)
-            if (endpoint != Endpoint.CHECK && endpoint != Endpoint.COMPANY && endpoint != Endpoint.LOGIN && endpoint != Endpoint.PASSKEY) {
+            if (endpoint !in setOf(Endpoint.CHECK,Endpoint.COMPANY,Endpoint.LOGIN,Endpoint.PASSKEY,
+                    Endpoint.PANEL_CONFIG,Endpoint.PANEL_VERSION)) {
                 conn.setRequestProperty("session-id", session ?: throw ConnectionIssue.SignIn())
             }
             if (body != null) {
@@ -689,6 +699,30 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             statusCounts(request(Endpoint.JOB_STATUSES))
         } catch (_: ConnectionIssue.Failure) { emptyMap() }
         return result.copy(counts = counts)
+    }
+
+    fun showsSwagger():Boolean = try {
+        swaggerEnabled(transfer(Endpoint.PANEL_CONFIG,emptyMap(),null).toString(Charsets.UTF_8))
+    } catch (_:Exception) { false }
+
+    fun reference(admin:Boolean):ApiReference? {
+        if (!showsSwagger()) return null
+        return parseReference(request(if (admin) Endpoint.ADMIN_DOCS else Endpoint.CLIENT_DOCS))
+    }
+
+    fun panelInfo():PanelInfo {
+        val ui = runCatching { VersionInfo.parse(request(Endpoint.PANEL_VERSION)) }.getOrNull()
+        val backend = runCatching { VersionInfo.parse(request(Endpoint.SYSTEM_VERSION)) }.getOrNull()
+        val status = runCatching {
+            val user=cloud().user()
+            val sub=user.optJSONObject("sub")
+            when {
+                user.field("login").isBlank() -> "Нет подключения"
+                sub==null -> "Нет подписки"
+                else -> joinInfo(sub.field("status").statusTitle(),sub.field("expire"))
+            }
+        }.getOrDefault("Нет данных")
+        return PanelInfo(ui,backend,status)
     }
 
     fun checkGate(): PanelLogin {

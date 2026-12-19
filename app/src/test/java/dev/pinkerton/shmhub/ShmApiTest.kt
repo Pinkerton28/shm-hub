@@ -61,7 +61,8 @@ class ShmApiTest {
         assertEquals("$adminOrigin/shm/v1/admin/server/identity/generate",endpointUrl(admin,Endpoint.GENERATE_KEY))
         assertEquals("$adminOrigin/shm/user/logout.cgi",endpointUrl(admin,Endpoint.LOGOUT))
         assertEquals("$adminOrigin/shm/v1/user",endpointUrl(admin,Endpoint.CURRENT_USER))
-        val publicAndBase = setOf("company","user/logout.cgi","user",
+        val publicAndBase = setOf("config.js","version.json","admin/system/version","swagger.json","swagger_admin.json",
+            "company","user/logout.cgi","user",
             "admin/cloud/user/auth",
             "admin/cloud/user/email",
             "admin/cloud/user/passwd/reset/code",

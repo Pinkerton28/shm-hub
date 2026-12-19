@@ -38,7 +38,9 @@ internal fun readPage(route: String) = when (route) {
 }
 
 @Composable
-internal fun HubMenu(open: Open, host: String?, connect: () -> Unit, exit: () -> Unit) {
+internal fun HubMenu(open: Open, connection: ShmConnection?, connect: () -> Unit, exit: () -> Unit) {
+    val host=connection?.server?.host
+    var folded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(emptyList<String>()) }
     val live = host != null
     @Composable
     fun entry(title: String, route: String) {
@@ -53,13 +55,24 @@ internal fun HubMenu(open: Open, host: String?, connect: () -> Unit, exit: () ->
             entry(panelPage, panelPage)
         }
         ThemePicker()
+        if (connection!=null) PanelMenu(connection,open)
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            TextButton(onClick={ folded=emptyList() }) { Text("Развернуть все") }
+            TextButton(onClick={ folded=sections.filter { it.children.isNotEmpty() }.map { it.title } }) { Text("Свернуть все") }
+        }
         sections.forEach { section ->
             if (section.children.isEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Group { entry(section.title, section.title) }
             } else {
-                Label(section.title)
-                Group {
+                val collapsed=section.title in folded
+                TextButton(onClick={ folded=if (collapsed) folded-section.title else folded+section.title },
+                    modifier=Modifier.fillMaxWidth()) {
+                    Text(section.title,Modifier.weight(1f))
+                    Icon(if (collapsed) Icons.Default.KeyboardArrowDown else Icons.Default.KeyboardArrowUp,
+                        if (collapsed) "Развернуть" else "Свернуть")
+                }
+                if (!collapsed) Group {
                     section.children.forEach { name -> entry(name, "${section.title}/$name") }
                 }
             }

@@ -121,7 +121,8 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val server = if (live) ServerTarget.parse(page) else null
     val paths = remember { mutableMapOf<String, SectionNavigation>() }
     SideEffect { paths.keys.retainAll(history.split('|').toSet()) }
-    val profile = live && page.startsWith("user:")
+    val valid = !live || isHubRoute(screen)
+    val profile = live && profileNumber(page)!=null
     var revision by remember(screen) { mutableIntStateOf(0) }
     val hasBack = history.contains('|')
     val open: Open = { target ->
@@ -129,9 +130,15 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
         val existing = path.indexOf(target)
         history = if (existing < 0) "$history|$target" else path.take(existing + 1).joinToString("|")
     }
+    fun closeUsers(ids:Set<Long>) {
+        val session = connection ?: return
+        ids.forEach { session.openUsers.remove(it) }
+        history=withoutProfiles(history,ids)
+    }
     val back: () -> Unit = { history = history.substringBeforeLast('|', homePage) }
     BackHandler(hasBack, back)
     val title = when {
+        !valid -> "404"
         accessId != null -> "Группа #$accessId"
         task != null -> task.title
         server != null -> server.title
@@ -155,6 +162,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
         else -> page.substringAfterLast('/')
     }
     val searchTitle = when (page) {
+        swaggerPage -> "Поиск по документации"
         libraryPage -> "Поиск шаблонов"
         catalogPage -> "Поиск услуг"
         eventsPage -> "Поиск событий"
@@ -180,7 +188,8 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                     Modifier.clip(CircleShape).clickable(onClick = connect).background(colors.surfaceVariant)
                         .padding(horizontal = 10.dp, vertical = 5.dp), color = colors.primary,
                     fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                if (profile || owner != null || card != null || server != null || task != null || accessId != null) {
+                if (!valid) Spacer(Modifier.width(8.dp))
+                else if (profile || owner != null || card != null || server != null || task != null || accessId != null) {
                     IconButton(onClick = { revision++ }, enabled = connection?.busy == false) {
                         Icon(Icons.Default.Refresh, "Обновить")
                     }
@@ -190,7 +199,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                         searchRequested = true
                         val searchable = if (live) listOf(usersPage, profilesPage, payPage)
                             else listOf(usersPage, profilesPage, payPage, servicesPage, withdrawalsPage, catalogPage, eventsPage, libraryPage)
-                        if (page !in searchable && !(live && remoteSection(page) != null)) open(profilesPage)
+                        if (page != swaggerPage && page !in searchable && !(live && remoteSection(page) != null)) open(profilesPage)
                     }
                 }) {
                     if (page == menuPage) Icon(pageIcon(panelPage), panelPage)
@@ -234,13 +243,20 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
             }
         }
     ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
+        Column(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
+            if (connection!=null && connection.openUsers.isNotEmpty() &&
+                (profile || owner!=null || page in setOf(menuPage,usersPage,profilesPage))) {
+                OpenUsers(connection.openUsers,profileNumber(page) ?: owner,open,::closeUsers)
+            }
             savedPages.SaveableStateProvider(if (live) "live:$screen" else "demo:${demo.cloud.user}:$page") {
-                if (page == panelPage) Panel(panel) { next ->
+                if (!valid) UnknownPage { history=homePage }
+                else if (page==swaggerPage && connection!=null)
+                    SwaggerScreen(connection,searchRequested,{ searchRequested=false }) { history=homePage }
+                else if (page == panelPage) Panel(panel) { next ->
                     panel = next
                     prefs.edit { putString("panel", next.joinToString("|")) }
                 } else if (page == menuPage) {
-                    HubMenu(open, connection?.server?.host, connect) { exit = true }
+                    HubMenu(open, connection, connect) { exit = true }
                 } else if (connection != null) {
                     if (accessId != null) UserGroupScreen(connection, accessId, revision)
                     else if (task != null) TaskScreen(connection, task, revision, open)
@@ -266,7 +282,10 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                             }
                         }
                         ShmData(connection, page, open, searchRequested, owner, revision, navigation,
-                            deleted = { history = "$homePage|$profilesPage" }) { searchRequested = false }
+                            deleted = {
+                                profileNumber(page)?.let { connection.openUsers.remove(it) }
+                                history = "$homePage|$profilesPage"
+                            }) { searchRequested = false }
                     }
                 } else Pages(page, open, searchRequested) { searchRequested = false }
             }

@@ -68,6 +68,7 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
     var json by remember(id) { mutableStateOf(false) }
     fun related(route: String) = open("user:$id>$route")
     CardData(connection, id, revision, saved, fetch = { it.profile(id) }) { user ->
+        LaunchedEffect(user) { connection.openUsers[id]=user.name.ifBlank { user.login } }
         if (editing) ProfileEditor(user,connection,{ editing = false }) {
             editing = false
             notice = "Пользователь успешно сохранен"

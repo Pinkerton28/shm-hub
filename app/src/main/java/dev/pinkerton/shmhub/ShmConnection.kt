@@ -34,7 +34,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         passkeyEnabled = info.passkey
         keycloakEnabled = info.keycloak
         companyName = info.company
-        companyLogo = if (session!=null || info.logo.isBlank()) null else withContext(Dispatchers.IO) {
+        companyLogo = if (info.logo.isBlank()) null else withContext(Dispatchers.IO) {
             runCatching { GateClient(admin,admin).logo(info.logo,gate) }.getOrNull()
         }
     }
@@ -163,6 +163,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         if (session == null) stage = Stage.LOGIN else refreshData()
     }
 
+    internal val openUsers = mutableStateMapOf<Long,String>()
     internal val gridStates = mutableMapOf<TableSource,GridState>()
     internal val diagramDrafts = mutableStateMapOf<String,LayoutDraft>()
     internal val diagramHidden = mutableStateListOf<String>()
@@ -170,6 +171,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     internal val templateDrafts = mutableStateMapOf<String,Pair<String,Document>>()
     internal val openTemplates = mutableStateListOf<String>()
     private fun clearData() {
+        openUsers.clear()
         gridStates.clear()
         diagramDrafts.clear()
         diagramHidden.clear()
