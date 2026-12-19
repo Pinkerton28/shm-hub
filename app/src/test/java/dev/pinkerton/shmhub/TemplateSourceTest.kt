@@ -63,4 +63,47 @@ class TemplateSourceTest {
             assertEquals(section != ReadSection.MARKET, readResponse(ReadQuery(section), reply).rows.single().source != null)
         }
     }
+
+    private fun market(price: Any, purchased: Any?, owner: Long? = 42): ReadRow {
+        val item = JSONObject().put("template_id",id).put("price",price)
+            .put("purchased",purchased).put("owner_id",owner)
+        val reply = JSONObject().put("viewer_id",7).put("templates",org.json.JSONArray().put(item))
+        return readResponse(ReadQuery(ReadSection.MARKET),reply).rows.single()
+    }
+
+    @Test fun paidMarketRequiresConfirmedPurchaseAndAuthor() {
+        for (flag in listOf(null, false, 0, "0", "false", "unknown")) {
+            val row = market("0.50",flag)
+            assertNull(row.source)
+            assertTrue(row.links.isEmpty())
+        }
+        assertNull(market(1,true,null).source)
+        assertNull(market(1,true,0).source)
+        assertNull(market("?",false).source)
+        assertNotNull(market(0,null).source)
+        assertNotNull(market("0.00",false).source)
+        assertTrue(market(0,null,7).links.single().second.canManageCloudTemplate)
+    }
+
+    @Test fun purchasedTemplateImportsWithAuthorWithoutSharingRights() {
+        for (flag in listOf(true, 1, "1", "true")) {
+            val row = market(0.5,flag)
+            val ref = row.source as SourceRef.Cloud
+            val query = row.links.single().second
+            assertEquals(query,ref.history)
+            assertEquals(ReadSection.MARKET,query.catalogOrigin)
+            assertFalse(query.canManageCloudTemplate)
+            val reply = response("1.0.1")
+            val data = reply.getJSONArray("data").getJSONObject(0).getJSONObject("data")
+                .put("meta",JSONObject()).put("settings",JSONObject())
+            assertEquals("{{ user.id }}",fetchSource(ref) { endpoint, params ->
+                assertEquals("42",params["owner_id"])
+                if (endpoint == Endpoint.VERSIONS) info else reply
+            })
+            val local = importedTemplate(query,data.revision(),data,"folder/test",null)
+            assertEquals("marketplace",local.origin!!.getString("source"))
+            assertEquals("42",local.origin.getString("owner_id"))
+            assertTrue(local.cloudId.isBlank())
+        }
+    }
 }

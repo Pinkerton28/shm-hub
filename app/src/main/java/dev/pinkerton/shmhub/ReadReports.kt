@@ -152,9 +152,12 @@ internal fun cloudRows(query: ReadQuery, obj: JSONObject, array: JSONArray?): Re
             }
             obj.objects("templates").forEach {
                 val id = it.field("template_id")
-                val owner = it.field("owner_id").toLongOrNull()
+                val owner = it.taskId("owner_id")
                 val meta = it.child("meta")
-                val accessible = section != ReadSection.MARKET || it.optDouble("price", 0.0) == 0.0
+                val price = if (it.isNull("price")) 0.0 else it.optDouble("price", Double.NaN)
+                val purchased = it.field("purchased") in setOf("true", "1")
+                val accessible = section != ReadSection.MARKET || price == 0.0 ||
+                    (price.isFinite() && price > 0 && purchased && owner != null)
                 val history = if (accessible && id.matches(Regex("[a-fA-F0-9-]{36}"))) {
                     ReadQuery(ReadSection.VERSIONS, value = id, owner = owner,
                         catalogOrigin = if (owner != null && owner == obj.taskId("viewer_id")) ReadSection.OWN else section,

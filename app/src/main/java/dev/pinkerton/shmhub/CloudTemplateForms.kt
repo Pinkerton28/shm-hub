@@ -65,12 +65,15 @@ internal fun importedTemplate(query:ReadQuery,revision:CloudRevision,result:JSON
     return LiveTemplate(path,result.getString("template"),result.getJSONObject("settings"),meta)
 }
 
+internal val ReadQuery.canManageCloudTemplate: Boolean
+    get() = catalogOrigin == ReadSection.OWN || (catalogOrigin == null && owner == null && localTemplate.isNotEmpty())
+
 @Composable
 internal fun CloudTemplateActions(connection:ShmConnection,row:ReadRow,ref:SourceRef.Cloud,section:ReadSection,done:(String)->Unit) {
     val query = ref.history
     var mode by remember { mutableStateOf("") }
     val close = { mode="" }
-    val own = query.catalogOrigin == ReadSection.OWN || query.owner == null && query.localTemplate.isNotEmpty()
+    val own = query.canManageCloudTemplate
     Group {
         Item("Сравнить и импортировать") { mode="import" }
         if (!own && query.owner != null) {
