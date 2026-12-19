@@ -410,11 +410,11 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun loadSection(query: ReadQuery, loaded: (ReadResult) -> Unit) {
+    fun loadSection(query: ReadQuery, refreshAnalytics:Boolean=false, loaded: (ReadResult) -> Unit) {
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)
         perform {
-            val result = withContext(Dispatchers.IO) { api.browse(query) }
+            val result = withContext(Dispatchers.IO) { api.browse(query,refreshAnalytics) }
             loaded(result)
         }
     }

@@ -672,8 +672,10 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
             request(endpoint,params)
         }
 
-    fun browse(query: ReadQuery): ReadResult {
-        val response = request(query.section.endpoint, query.parameters())
+    fun browse(query: ReadQuery,refreshAnalytics:Boolean=false): ReadResult {
+        require(!refreshAnalytics || query.section==ReadSection.ANALYTICS)
+        val params = if (refreshAnalytics) query.parameters()+("no_cache" to "1") else query.parameters()
+        val response = request(query.section.endpoint,params)
         val groups = if (query.section == ReadSection.EVENTS || query.section == ReadSection.SERVERS) try {
             request(Endpoint.SERVER_GROUPS, mapOf("limit" to "0")).objects("data").associateBy { it.field("group_id") }
         } catch (_: ConnectionIssue.Failure) { emptyMap() } else emptyMap()

@@ -32,9 +32,13 @@ internal fun analyticsRows(report: JSONObject): ReadResult {
     metrics("bonus_metrics", "Бонусы", "total_bonuses" to "Всего начислено", "used_bonuses" to "Использовано",
         "partner_bonuses" to "Партнерские бонусы", "partner_percent" to "Партнерских, %",
         "bonus_debt" to "Бонусный долг", "debt_share_percent" to "Доля долга, %",
-        "bonus_load_percent" to "Бонусная нагрузка, %")
+        "bonus_load_percent" to "Бонусная нагрузка, %","total_revenue" to "Оборот")
+    report.child("receivables").objects("debt_aging").forEach { row ->
+        result += ReadRow(row.field("age_bucket").replace("days","дн."),"Должников: "+row.field("users_count"),
+            row.field("total_debt"),filter="Срок с последнего входа")
+    }
     val payments = report.child("payment_metrics")
-    val days = listOf("", "Воскресенье", "Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота")
+    val days = weekdays
     for (name in listOf("by_weekday", "by_paysystem")) {
         payments.objects(name).forEach { row ->
             val title = if (name == "by_weekday") days.getOrNull(row.optInt("weekday")).orEmpty()
@@ -45,8 +49,9 @@ internal fun analyticsRows(report: JSONObject): ReadResult {
         }
     }
     for (key in listOf("revenue_timeline", "revenue_by_month", "charges_timeline")) {
-        report.objects(key).forEach { row ->
-            val period = listOf("day", "week", "month", "week_start").map { row.field(it) }.firstOrNull { it.isNotBlank() }
+        val series = if (key=="charges_timeline") report.timeline(false) else report.objects(key)
+        series.forEach { row ->
+            val period = row.reportDate().ifBlank { null }
             val group = when (key) {
                 "revenue_by_month" -> "По месяцам"
                 "charges_timeline" -> "Списания"
@@ -54,13 +59,13 @@ internal fun analyticsRows(report: JSONObject): ReadResult {
             }
             result += ReadRow(period ?: group, group, row.field("revenue").ifBlank { row.field("net_charged") },
                 row.valuesFor("count" to "Количество", "total_charged" to "Стоимость услуг",
-                    "bonus_charged" to "Бонусами", "net_charged" to "С баланса"), filter = group)
+                    "bonuses_used" to "Бонусами", "net_charged" to "С баланса"), filter = group)
         }
     }
     report.child("charges").objects("revenue_vs_charges").forEach { row ->
         result += ReadRow(row.field("month"), "Пополнение и списания", row.field("revenue"),
             row.valuesFor("revenue" to "Пополнение", "total_charged" to "Стоимость услуг",
-                "charges" to "С баланса", "difference" to "Разница"), filter = "Пополнение и списания")
+                "bonuses_used" to "Бонусами", "charges" to "С баланса", "difference" to "Разница"), filter = "Пополнение и списания")
     }
     for ((key, label) in listOf("top_clients" to "Топ клиентов", "top_partners" to "Топ партнеров",
         "popular_services" to "Активные услуги", "service_profitability" to "Прибыльность услуг")) {
@@ -75,12 +80,14 @@ internal fun analyticsRows(report: JSONObject): ReadResult {
                 label, primary, row.valuesFor("category" to "Категория", "total_payments" to "Сумма платежей",
                     "total_revenue" to "Выручка", "net_revenue" to "Нетто", "unique_users" to "Клиентов",
                     "balance" to "Баланс", "total_spent" to "Потрачено", "payments_count" to "Платежей",
+                    "referrals_count" to "Рефералов","referrals_revenue" to "Оборот рефералов",
+                    "sales_count" to "Продаж","unique_buyers" to "Покупателей","active_services" to "Активных услуг",
                     "paying_referrals" to "Платящих рефералов", "total_earned_bonuses" to "Бонусы"),
                 links = links, filter = label, userId = uid)
         }
     }
     if (!report.has("overview")) throw ConnectionIssue.Failure("SHM не вернул отчет аналитики")
-    return ReadResult(result, hint = report.field("generated_at"))
+    return ReadResult(result, hint = report.field("generated_at"),analytics=Analytics(report))
 }
 
 internal fun topologyRows(obj: JSONObject): ReadResult {

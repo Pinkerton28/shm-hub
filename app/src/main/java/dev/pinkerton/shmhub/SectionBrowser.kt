@@ -17,6 +17,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -106,6 +107,9 @@ internal fun SectionBrowser(
     var notice by remember(current) { mutableStateOf("") }
     var ordering by remember(query) { mutableStateOf(false) }
     var reload by remember { mutableIntStateOf(0) }
+    var refreshReport by remember { mutableStateOf(false) }
+    var charts by rememberSaveable { mutableStateOf(true) }
+    val dashboard=section==ReadSection.ANALYTICS && charts && !searchRequested
     var result by remember(query, reload) { mutableStateOf<ReadResult?>(null) }
     var selected by remember(query, reload) { mutableStateOf<ReadRow?>(null) }
     val term = current.term
@@ -130,7 +134,9 @@ internal fun SectionBrowser(
         snapshotFlow { connection.busy }.first { !it }
         val destination = query
         val attempt = reload
-        connection.loadSection(destination) { data ->
+        val force = refreshReport && section==ReadSection.ANALYTICS
+        refreshReport=false
+        connection.loadSection(destination,force) { data ->
             if (navigation.current === current && attempt == reload) result = data
         }
         snapshotFlow { connection.busy }.first { !it }
@@ -138,6 +144,7 @@ internal fun SectionBrowser(
     }
     LaunchedEffect(searchRequested) {
         if (searchRequested) {
+            if (section==ReadSection.ANALYTICS) charts=false
             requester.requestFocus()
             keyboard?.show()
             onFocused()
@@ -217,6 +224,21 @@ internal fun SectionBrowser(
                 periods.forEach { (months, label) ->
                     HubTab(query.months == months, { load(query.copy(months = months)) }, { Text(label) })
                 }
+            }
+        }
+        if (section==ReadSection.ANALYTICS) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                HubTab(dashboard,{ charts=true; focus.clearFocus() },{ Text("Графики") })
+                HubTab(!dashboard,{ charts=false },{ Text("Все показатели") })
+                TextButton(onClick={ refreshReport=true; reload++ },enabled=!connection.busy) { Text("Обновить") }
+            }
+            if (dashboard) {
+                if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+                else if (data?.analytics==null) {
+                    Text(connection.error.ifBlank { "SHM не вернул отчет" },color=colors.error)
+                    TextButton(onClick={ reload++ }) { Text("Повторить") }
+                } else AnalyticsDashboard(data,current.position,open)
+                return@Column
             }
         }
         PeopleKind.entries.find { it.endpoint == section.endpoint && it != PeopleKind.USER }?.let { kind ->

@@ -174,7 +174,7 @@ internal data class ReadRow(
 internal data class ReadResult(
     val rows: List<ReadRow>, val total: Int = rows.size,
     val cursor: String = "", val hint: String = "", val counts: Map<String, Long> = emptyMap(),
-    val statistics: List<Pair<String,String>> = emptyList(), val favorites: Set<String>? = null
+    val statistics: List<Pair<String,String>> = emptyList(), val favorites: Set<String>? = null, val analytics:Analytics? = null
 )
 
 internal fun searchPattern(text: String): String = buildString {
