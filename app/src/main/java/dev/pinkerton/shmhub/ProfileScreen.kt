@@ -166,6 +166,10 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
                 }
             }
             item {
+                Label("Дополнительные поля")
+                Group { user.additional.forEach { (name,value) -> FieldRow(name,value) } }
+            }
+            item {
                 Label("Даты")
                 Group { user.dates.forEach { (name, value) -> FieldRow(name, value) } }
             }

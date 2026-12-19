@@ -125,3 +125,5 @@ internal fun logStats(raw: JSONArray, total: Int): List<Pair<String,String>> {
         "В среднем на URL" to String.format(Locale.US,"%.1f",avg),
         "Среднее время ответа" to if (measured == 0) "Нет данных" else String.format(Locale.US,"%.0f мс",sum/measured))
 }
+
+internal fun safeTableText(value:Any?):String = readable(cleaned(parseValue(value)))

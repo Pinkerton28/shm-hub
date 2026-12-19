@@ -96,7 +96,10 @@ internal fun ShmData(
     fun showPayment(row: ShmPayment) = open(BillingTarget(CardKind.PAYMENT, row.id, row.user).route)
     if (owner != null && page == ReadPage.PAYMENTS) {
         Column(Modifier.fillMaxSize()) {
-            TextButton(onClick = { createPayment = true }, enabled = !connection.busy) { Text("Начислить платеж") }
+            Row {
+                TextButton(onClick = { createPayment = true }, enabled = !connection.busy) { Text("Начислить платеж") }
+                TableButton(connection,TableSource(Endpoint.PAYMENTS,owner=owner),open)
+            }
             key(paymentRevision) { ProfilePayments(connection, owner, revision) { showPayment(it) } }
         }
     } else Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
@@ -239,6 +242,7 @@ private fun LiveList(
         val total = batch?.total ?: 0
         Caption(if (count == 0) "" else "${offset + 1}–${offset + count} из $total")
         Spacer(Modifier.weight(1f))
+        TableButton(connection,TableSource(if (users) Endpoint.USERS else Endpoint.PAYMENTS),openSection)
         TextButton(onClick = { fetch() }, enabled = !connection.busy) { Text("Искать") }
         IconButton(onClick = { fetch(offset - pageSize) }, enabled = !connection.busy && offset > 0) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Предыдущая страница")

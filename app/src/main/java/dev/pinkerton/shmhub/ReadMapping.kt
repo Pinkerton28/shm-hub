@@ -68,7 +68,7 @@ internal fun readResponse(query: ReadQuery, reply: JSONObject, groups: Map<Strin
     return ReadResult(rows, total, statistics = if (section == ReadSection.LOGS) logStats(raw,total) else emptyList())
 }
 
-private fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String, JSONObject>): ReadRow {
+internal fun sectionRow(section: ReadSection, row: JSONObject, groups: Map<String, JSONObject>): ReadRow {
     fun v(k: String) = row.field(k)
     val fields = mutableListOf<Pair<String, String>>()
     val links = mutableListOf<Pair<String, ReadQuery>>()

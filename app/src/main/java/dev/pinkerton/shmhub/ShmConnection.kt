@@ -163,12 +163,14 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         if (session == null) stage = Stage.LOGIN else refreshData()
     }
 
+    internal val gridStates = mutableMapOf<TableSource,GridState>()
     internal val diagramDrafts = mutableStateMapOf<String,LayoutDraft>()
     internal val diagramHidden = mutableStateListOf<String>()
     internal var diagramEvent by mutableStateOf("")
     internal val templateDrafts = mutableStateMapOf<String,Pair<String,Document>>()
     internal val openTemplates = mutableStateListOf<String>()
     private fun clearData() {
+        gridStates.clear()
         diagramDrafts.clear()
         diagramHidden.clear()
         diagramEvent = ""
@@ -599,6 +601,15 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         perform {
             withContext(Dispatchers.IO) { api.saveSettings(change) }
             saved()
+        }
+    }
+
+    fun loadGrid(source:TableSource,options:GridOptions,active:()->Boolean,loaded:(GridPage)->Unit) {
+        if (stage!=Stage.READY || busy) return
+        val api=ShmApi(requireNotNull(server),gate,session)
+        perform {
+            val result=withContext(Dispatchers.IO) { api.table(source,options,active) }
+            if (active()) loaded(result)
         }
     }
 

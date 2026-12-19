@@ -101,7 +101,13 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
                                 enabled = !connection.busy) { Text("Новый Telegram бот") }
                         }
                         if (tab == SettingsTab.ALL) item {
-                            TextButton(onClick={ creating=true },enabled=!connection.busy) { Text("Создать конфигурацию") }
+                            Row {
+                                TextButton(onClick={ creating=true },enabled=!connection.busy) { Text("Создать конфигурацию") }
+                                TableButton(connection,TableSource(Endpoint.CONFIG),open) { key ->
+                                    query=key
+                                    revision++
+                                }
+                            }
                             Caption("Показано: ${filtered.size}")
                         }
                         if (filtered.isEmpty()) item { Item("Нет данных") }

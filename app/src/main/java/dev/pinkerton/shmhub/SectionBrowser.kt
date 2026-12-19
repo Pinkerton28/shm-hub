@@ -288,6 +288,8 @@ internal fun SectionBrowser(
             if (data.statistics.isNotEmpty()) LogStatistics(data.statistics)
             if (data.hint.isNotBlank()) Caption(data.hint)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (section.paged && section.endpoint in tableSchemas)
+                    TableButton(connection,TableSource(section.endpoint,query.copy(offset=0)),open)
                 val count = data.rows.size
                 val range = if (section.paged && !section.fullList && count > 0) "${query.offset + 1}–${query.offset + count} из ${data.total}"
                     else "Показано: ${shown.size}"

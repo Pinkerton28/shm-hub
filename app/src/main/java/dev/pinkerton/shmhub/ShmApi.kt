@@ -666,6 +666,12 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
 
     fun profile(id: Long) = loadUserProfile(id) { endpoint, params -> request(endpoint, params) }
 
+    suspend fun table(source:TableSource,options:GridOptions,active:()->Boolean = { true }) =
+        gridPage(source,options) { endpoint,params ->
+            if (!active()) throw kotlinx.coroutines.CancellationException()
+            request(endpoint,params)
+        }
+
     fun browse(query: ReadQuery): ReadResult {
         val response = request(query.section.endpoint, query.parameters())
         val groups = if (query.section == ReadSection.EVENTS || query.section == ReadSection.SERVERS) try {

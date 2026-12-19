@@ -10,7 +10,7 @@ internal class UserProfile(
     val balance: String, val bonus: String, val discount: String,
     val credit: String, val unlimited: String, val automatic: String, val limit: String,
     val accounts: List<ProfileAccount>?, val dates: List<Pair<String, String>>,
-    val settings: String?, val edit: ProfileEdit
+    val settings: String?, val edit: ProfileEdit, val additional:List<Pair<String,String>> = emptyList()
 )
 
 private val secretField = Regex(
@@ -90,6 +90,11 @@ internal fun loadUserProfile(id: Long, get: (Endpoint, Map<String, String>) -> J
         listOf("Создан" to row.detail("created"), "Последний вход" to row.detail("last_login"),
             "Прогноз оплаты" to settings?.child("forecast")?.detail("last_check_date").orEmpty(),
             "Дата автоплатежа" to auto?.child("last_payment")?.detail("date").orEmpty()),
-        settings?.let { (protect(it) as JSONObject).toString(2) }, profileEdit(row)
+        settings?.let { (protect(it) as JSONObject).toString(2) }, profileEdit(row),
+        listOf("dogovor" to "Договор","perm_credit" to "Постоянный кредит","create_act" to "Создание акта",
+            "type" to "Тип","verified" to "Верифицирован").map { (key,title) ->
+            val value=row.detail(key)
+            title to if (key in setOf("create_act","verified")) value.yesNo().ifBlank { value } else value
+        }
     )
 }
