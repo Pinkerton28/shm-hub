@@ -2,6 +2,7 @@ package dev.pinkerton.shmhub
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import java.net.InetAddress
 import okhttp3.Dns
 import okhttp3.Cookie
 import okhttp3.HttpUrl
@@ -45,6 +46,40 @@ internal fun backgroundUrl(origin: HttpUrl, configured: String): HttpUrl? {
     return origin.resolve(configured)?.takeIf {
         it.isHttps && it.username.isEmpty() && it.password.isEmpty() && it.fragment == null
     }
+}
+
+internal fun isPublicImageAddress(address: InetAddress): Boolean {
+    if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+        address.isSiteLocalAddress || address.isMulticastAddress) return false
+    val bytes = address.address
+    if (bytes.size == 4) {
+        val b0 = bytes[0].toInt() and 0xFF
+        val b1 = bytes[1].toInt() and 0xFF
+        val b2 = bytes[2].toInt() and 0xFF
+        if (b0 == 0) return false
+        if (b0 == 100 && (b1 and 0xC0) == 64) return false
+        if (b0 == 192 && b1 == 0 && (b2 == 0 || b2 == 2)) return false
+        if (b0 == 198 && (b1 == 18 || b1 == 19)) return false
+        if (b0 == 198 && b1 == 51 && b2 == 100) return false
+        if (b0 == 203 && b1 == 0 && b2 == 113) return false
+        if (b0 >= 240) return false
+        return true
+    }
+    if (bytes.size == 16) {
+        val b0 = bytes[0].toInt() and 0xFF
+        val b1 = bytes[1].toInt() and 0xFF
+        val b2 = bytes[2].toInt() and 0xFF
+        val b3 = bytes[3].toInt() and 0xFF
+        if ((b0 and 0xFE) == 0xFC) return false
+        val ipv4Mapped = (0..9).all { bytes[it].toInt() == 0 } &&
+            (bytes[10].toInt() and 0xFF) == 0xFF && (bytes[11].toInt() and 0xFF) == 0xFF
+        if (ipv4Mapped) return isPublicImageAddress(InetAddress.getByAddress(bytes.copyOfRange(12, 16)))
+        val nat64 = b0 == 0x00 && b1 == 0x64 && b2 == 0xFF && b3 == 0x9B &&
+            (4..11).all { bytes[it].toInt() == 0 }
+        if (nat64) return isPublicImageAddress(InetAddress.getByAddress(bytes.copyOfRange(12, 16)))
+        return true
+    }
+    return false
 }
 
 internal class GateResult(val cookie: String, val pending: Boolean, val expires: Long)
@@ -118,14 +153,11 @@ internal class GateClient(private val admin: HttpUrl, private val origin: HttpUr
     }
 
     private fun image(url:HttpUrl,gate:String):Bitmap? {
-        val images = OkHttpClient.Builder()
-            .followRedirects(false).followSslRedirects(false)
+        val images = client.newBuilder()
             .callTimeout(6, TimeUnit.SECONDS)
             .dns(object : Dns {
                 override fun lookup(hostname: String) = Dns.SYSTEM.lookup(hostname).filter {
-                    hostname == origin.host || (!it.isAnyLocalAddress && !it.isLoopbackAddress &&
-                        !it.isLinkLocalAddress && !it.isSiteLocalAddress && !it.isMulticastAddress &&
-                        !(it.address.size == 16 && (it.address[0].toInt() and 254) == 252))
+                    hostname == origin.host || isPublicImageAddress(it)
                 }
             }).build()
         val request = Request.Builder().url(url).header("Accept","image/*")

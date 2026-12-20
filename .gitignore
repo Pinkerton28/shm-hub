@@ -7,4 +7,11 @@ local.properties
 *.iml
 *.jks
 *.keystore
+*.p12
+*.pem
+*.key
+.env
+.env.*
+*.apk
+*.aab
 .DS_Store

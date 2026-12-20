@@ -1,7 +1,5 @@
 package dev.pinkerton.shmhub
 
-import android.view.Window
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -31,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-internal fun ShmScreen(connection: ShmConnection, window: Window) {
+internal fun ShmScreen(connection: ShmConnection) {
     val address = connection.stage == Stage.ADDRESS
     val autofill = LocalAutofillManager.current
     fun leave() {
@@ -39,10 +37,6 @@ internal fun ShmScreen(connection: ShmConnection, window: Window) {
         connection.disconnect()
     }
     BackHandler(enabled = !address) { leave() }
-    if (!address) DisposableEffect(window) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-    }
     if (connection.stage == Stage.GATE) {
         Box(Modifier.fillMaxSize().background(Color(0xFF101D38))) {
             connection.background?.let {

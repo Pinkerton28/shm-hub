@@ -1,8 +1,5 @@
 package dev.pinkerton.shmhub
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.os.PersistableBundle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -151,9 +148,7 @@ private fun IssuedToken(token: String,close: () -> Unit) {
         Text(token)
         HubAction({
             notice = runCatching {
-                val clip = ClipData.newPlainText("Токен",token)
-                clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE",true) }
-                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+                ClipboardGuard.copySensitive(context,"Токен",token,60_000L)
                 "Токен скопирован"
             }.getOrDefault("Ошибка копирования")
         },Modifier.fillMaxWidth()) { Text("Скопировать") }

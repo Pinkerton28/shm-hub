@@ -1,6 +1,8 @@
 package dev.pinkerton.shmhub
 
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.core.content.edit
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.activity.ComponentActivity
@@ -77,12 +79,29 @@ class MainActivity : ComponentActivity() {
                 surface = Color.White, surfaceVariant = Color(0xFFE9EFFB),
                 onSurfaceVariant = Color(0xFF52617A), onSurface = Color(0xFF11213C)
             )
+            DisposableEffect(connection.stage) {
+                when (connection.stage) {
+                    Stage.CHECK, Stage.GATE, Stage.LOGIN -> {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+                    }
+                    Stage.READY -> {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+                    }
+                    Stage.ADDRESS, Stage.DEMO -> {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(true)
+                    }
+                }
+                onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
+            }
             MaterialTheme(colorScheme = scheme) {
                 CompositionLocalProvider(LocalThemeChoice provides (choice to change)) {
                     when (connection.stage) {
                         Stage.DEMO -> key("demo") { Hub(null, connection::disconnect) }
                         Stage.READY -> key("live") { Hub(connection, connection::disconnect) }
-                        else -> ShmScreen(connection, window)
+                        else -> ShmScreen(connection)
                     }
                 }
             }

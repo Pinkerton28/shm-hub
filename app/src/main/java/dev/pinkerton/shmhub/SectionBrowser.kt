@@ -440,7 +440,7 @@ internal fun SectionBrowser(
     }
     selected?.let { row ->
         var viewing by remember(row) { mutableStateOf(false) }
-        HubOverlay(row.title, { selected = null }, row.fields.size < 10 && row.source == null,secure = row.source != null) {
+        HubOverlay(row.title, { selected = null }, row.fields.size < 10 && row.source == null,secure = true) {
             when (val ref = row.source) {
                 is SourceRef.Local -> {
                     LocalTemplateActions(connection,ref.id,data?.favorites,{ load(it,true) },::changed)

@@ -161,7 +161,7 @@ internal class TaskLog {
     }
 
     private val sensitiveLog = Regex(
-        """password|passwd|authorization|bearer\s|cookie|secret|token|private key|api[_-]?key|session[_-]?id|://[^\s]+@""",
+        """password|passwd|authorization|bearer\s|basic\s|cookie|secret|token|private key|-----BEGIN|api[_-]?key|x-api-key|session[_-]?id|://[^\s]+@|eyJ[\w-]{8,}\.|\d{5,}:[\w-]{20,}|ssh-(?:rsa|ed25519|ecdsa)\s+""",
         RegexOption.IGNORE_CASE
     )
 }

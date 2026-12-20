@@ -120,7 +120,10 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
                 error = "Не удалось восстановить вход. Войдите заново."
                 return@perform
             }
-            if (saved?.session == null) downloads.clearOrphans()
+            if (saved?.session == null) {
+                downloads.clearOrphans()
+                runCatching { clearIsolatedWebProfiles() }
+            }
             if (saved == null) {
                 stage = Stage.ADDRESS
                 return@perform
@@ -231,6 +234,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         error = ""
         clearSavedLogin()
         clearData()
+        runCatching { clearIsolatedWebProfiles() }
         session = null
         gate = ""
         otp = false

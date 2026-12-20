@@ -30,6 +30,31 @@ internal fun cabinetSupported(): Boolean = runCatching {
         WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)
 }.getOrDefault(false)
 
+internal fun clearIsolatedWebProfiles(prefixes: Set<String> = setOf("shm-client-", "shm-login-")) {
+    if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) return
+    val store = ProfileStore.getInstance()
+    for (name in store.allProfileNames.filter { candidate -> prefixes.any { candidate.startsWith(it) } }) {
+        runCatching { store.deleteProfile(name) }
+    }
+}
+
+internal fun releaseIsolatedWebView(view: WebView, profile: String) {
+    view.stopLoading()
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        val active = WebViewCompat.getProfile(view)
+        if (active.name == profile) {
+            active.cookieManager.removeAllCookies(null)
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
+                WebStorageCompat.deleteBrowsingData(active.webStorage) {}
+            }
+        }
+    }
+    view.destroy()
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        runCatching { ProfileStore.getInstance().deleteProfile(profile) }
+    }
+}
+
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun ClientCabinet(id: Long, address: CabinetAddress, link: String, close: () -> Unit) {
@@ -51,11 +76,8 @@ internal fun ClientCabinet(id: Long, address: CabinetAddress, link: String, clos
                 AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { context ->
                     val view = WebView(context)
                     if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) && address.accepts(link)) {
-                        val store = ProfileStore.getInstance()
                         // Удаляем остатки профилей прошлых запусков только для кабинетов SHM Hub.
-                        for (name in store.allProfileNames.filter { it.startsWith("shm-client-") }) {
-                            runCatching { store.deleteProfile(name) }
-                        }
+                        clearIsolatedWebProfiles(setOf("shm-client-"))
                         WebViewCompat.setProfile(view, profile)
                         view.isSaveEnabled = false
                         view.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
@@ -72,10 +94,18 @@ internal fun ClientCabinet(id: Long, address: CabinetAddress, link: String, clos
                         }
                         view.webViewClient = object : WebViewClient() {
                             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                                if (!request.isForMainFrame || address.accepts(request.url.toString())) return false
+                                if (!request.isForMainFrame) return !request.url.scheme.equals("https", true)
+                                if (address.accepts(request.url.toString())) return false
                                 message = "Кабинет запросил переход на другой адрес."
                                 loading = false
                                 return true
+                            }
+                            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                                if (!address.accepts(url)) {
+                                    view.stopLoading()
+                                    message = "Кабинет запросил переход на другой адрес."
+                                    loading = false
+                                }
                             }
                             override fun onPageFinished(view: WebView, url: String) {
                                 loading = false
@@ -101,16 +131,7 @@ internal fun ClientCabinet(id: Long, address: CabinetAddress, link: String, clos
                     }
                     view
                 }, onRelease = { view ->
-                    view.stopLoading()
-                    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-                        val active = WebViewCompat.getProfile(view)
-                        if (active.name == profile) {
-                            if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
-                                WebStorageCompat.deleteBrowsingData(active.webStorage) {}
-                            }
-                        }
-                    }
-                    view.destroy()
+                    releaseIsolatedWebView(view, profile)
                 })
             }
         }

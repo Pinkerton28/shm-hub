@@ -1,10 +1,7 @@
 package dev.pinkerton.shmhub
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import androidx.core.net.toUri
-import android.os.PersistableBundle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
@@ -193,9 +190,7 @@ private fun OtpDetails(setup:OtpSetup) {
     Text(setup.codes.chunked(2).joinToString("\n") { it.joinToString("     ") })
     fun copy(value:String) {
         status = runCatching {
-            val clip = ClipData.newPlainText("OTP",value)
-            clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE",true) }
-            context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+            ClipboardGuard.copySensitive(context,"OTP",value,60_000L)
             "Скопировано"
         }.getOrDefault("Ошибка копирования")
     }

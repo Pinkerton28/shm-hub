@@ -2,7 +2,6 @@ package dev.pinkerton.shmhub
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import android.os.PersistableBundle
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -86,11 +85,12 @@ private fun IdentityInputs(connection: ShmConnection, v: MutableMap<String,Strin
             editorText = text) { v[key] = it; copied = "" }
         if (text.isNotBlank()) TextButton(onClick = {
             copied = runCatching {
-                val clip = ClipData.newPlainText(label,text)
-                if (key == "private_key") clip.description.extras = PersistableBundle().apply {
-                    putBoolean("android.content.extra.IS_SENSITIVE",true)
+                if (key == "private_key") {
+                    ClipboardGuard.copySensitive(context, label, text, 60_000L)
+                } else {
+                    val clip = ClipData.newPlainText(label, text)
+                    context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
                 }
-                context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
                 "$label скопирован"
             }.getOrDefault("Ошибка копирования")
         }) { Text("Скопировать") }

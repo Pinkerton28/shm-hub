@@ -54,10 +54,12 @@ internal class SavedSession(
 
 internal fun newDeviceKey(alias: String): SecretKey {
     val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-    generator.init(KeyGenParameterSpec.Builder(alias,
+    val spec = KeyGenParameterSpec.Builder(alias,
         KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
         .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+    if (android.os.Build.VERSION.SDK_INT >= 28) spec.setUnlockedDeviceRequired(true)
+    generator.init(spec.build())
     return generator.generateKey()
 }
 

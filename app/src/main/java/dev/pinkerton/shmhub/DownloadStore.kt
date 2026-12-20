@@ -29,8 +29,13 @@ internal class DownloadStore(private val dir:File, private val key:SecretKey) {
         cipher.updateAAD("${dir.name}/$name".toByteArray())
         val bytes=java.io.ByteArrayOutputStream()
         GZIPOutputStream(bytes).bufferedWriter().use { it.write(plain) }
+        val compressed=bytes.toByteArray()
         check(cipher.iv.size==12)
-        return cipher.iv+cipher.doFinal(bytes.toByteArray())
+        try {
+            return cipher.iv+cipher.doFinal(compressed)
+        } finally {
+            compressed.fill(0)
+        }
     }
 
     private fun read(file:File):String {
@@ -39,7 +44,12 @@ internal class DownloadStore(private val dir:File, private val key:SecretKey) {
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE,key,GCMParameterSpec(128,bytes,0,12))
         cipher.updateAAD("${dir.name}/${file.name}".toByteArray())
-        return GZIPInputStream(cipher.doFinal(bytes,12,bytes.size-12).inputStream()).bufferedReader().use { it.readText() }
+        val plain=cipher.doFinal(bytes,12,bytes.size-12)
+        try {
+            return GZIPInputStream(plain.inputStream()).bufferedReader().use { it.readText() }
+        } finally {
+            plain.fill(0)
+        }
     }
 
     private fun atomic(name:String, data:JSONObject) {

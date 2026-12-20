@@ -1,7 +1,5 @@
 package dev.pinkerton.shmhub
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -286,8 +284,7 @@ internal fun LogDetails(entry: ApiLog, open: Open) {
     }
     HubAction(onClick = {
         notice = runCatching {
-            context.getSystemService(ClipboardManager::class.java)
-                .setPrimaryClip(ClipData.newPlainText("Запись лога",entry.copyText()))
+            ClipboardGuard.copySensitive(context,"Запись лога",entry.copyText(),autoClearMs = 0L)
             "Скопировано"
         }.getOrDefault("Ошибка копирования")
     }, modifier = Modifier.fillMaxWidth(), secondary = true) { Text("Скопировать") }

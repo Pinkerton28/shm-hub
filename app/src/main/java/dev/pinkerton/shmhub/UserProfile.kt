@@ -18,6 +18,10 @@ private val secretField = Regex(
     RegexOption.IGNORE_CASE
 )
 
+private val secretValue = Regex(
+    """(?i)(?:bearer|basic)\s+|-----BEGIN|eyJ[\w-]{8,}\.|\d{5,}:[\w-]{20,}|ssh-(?:rsa|ed25519|ecdsa)\s+\S+|(?:pass(?:word|wd)?|secret|token|session|cookie|api.?key|auth)\S{0,16}\s*[:=]"""
+)
+
 internal fun protect(value: Any?, depth: Int = 0): Any {
     if (depth > 40) return "Скрыто"
     return when (value) {
@@ -29,9 +33,8 @@ internal fun protect(value: Any?, depth: Int = 0): Any {
         is JSONArray -> JSONArray().apply {
             for (index in 0 until value.length()) put(protect(value.opt(index), depth + 1))
         }
-        is String -> if (value.contains("-----BEGIN ") || value.startsWith("Bearer ", true) ||
-            value.contains("://") || value.startsWith("eyJ") || value.startsWith("Basic ", true) || value.trimStart().startsWith("{") ||
-            value.trimStart().startsWith("[")) "Скрыто" else value
+        is String -> if (secretValue.containsMatchIn(value) || value.contains("://") ||
+            value.trimStart().startsWith("{") || value.trimStart().startsWith("[")) "Скрыто" else value
         else -> value ?: JSONObject.NULL
     }
 }

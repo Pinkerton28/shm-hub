@@ -10,7 +10,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.webkit.WebStorageCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import okhttp3.HttpUrl
@@ -45,6 +44,7 @@ internal fun KeycloakScreen(admin:HttpUrl,gate:String,close:()->Unit,finish:(Str
                 AndroidView(modifier=Modifier.fillMaxWidth().weight(1f),factory={ context ->
                     val view = WebView(context)
                     if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                        clearIsolatedWebProfiles(setOf("shm-login-"))
                         WebViewCompat.setProfile(view,profile)
                         val cookies = WebViewCompat.getProfile(view).cookieManager
                         view.importantForAutofill=View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
@@ -74,7 +74,8 @@ internal fun KeycloakScreen(admin:HttpUrl,gate:String,close:()->Unit,finish:(Str
                                 return true
                             }
                             override fun shouldOverrideUrlLoading(view:WebView,request:WebResourceRequest):Boolean =
-                                request.isForMainFrame && handle(request.url.toString())
+                                if (!request.isForMainFrame) !request.url.scheme.equals("https", true)
+                                else handle(request.url.toString())
                             override fun onPageStarted(view:WebView,url:String,icon:android.graphics.Bitmap?) {
                                 loading=true
                                 if (handle(url)) view.stopLoading()
@@ -97,15 +98,7 @@ internal fun KeycloakScreen(admin:HttpUrl,gate:String,close:()->Unit,finish:(Str
                     view
                 },onRelease={ view ->
                     active=false
-                    view.stopLoading()
-                    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-                        val isolated=WebViewCompat.getProfile(view)
-                        if (isolated.name==profile && WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) {
-                            isolated.cookieManager.removeAllCookies(null)
-                            WebStorageCompat.deleteBrowsingData(isolated.webStorage) {}
-                        }
-                    }
-                    view.destroy()
+                    releaseIsolatedWebView(view,profile)
                 })
             }
         }

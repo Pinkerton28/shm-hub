@@ -22,6 +22,7 @@ internal class DownloadCenter(
     private val expired:()->Unit
 ) {
     private val root=File(app.noBackupFilesDir,"lists-v1")
+    private val cleanupScope=CoroutineScope(SupervisorJob()+Dispatchers.IO)
     private val network=app.getSystemService(ConnectivityManager::class.java)
     private var store:DownloadStore?=null
     private var api:ShmApi?=null
@@ -96,7 +97,7 @@ internal class DownloadCenter(
         paused=false
         if (old!=null) {
             old.close()
-            erasing=scope.launch(Dispatchers.IO) { old.erase() }
+            erasing=cleanupScope.launch { old.erase() }
         }
     }
 
