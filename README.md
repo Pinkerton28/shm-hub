@@ -15,14 +15,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Pinkerton28/shm-hub/releases/download/v0.1.1/SHM-Hub-0.1.1.apk"><img src="media/download.svg" width="238" alt="Скачать SHM Hub 0.1.1 для Android, APK, 11,6 МБ"></a>
+  <a href="https://github.com/Pinkerton28/shm-hub/releases/download/v0.1.2/SHM-Hub-0.1.2.apk"><img src="media/download.svg" width="238" alt="Скачать SHM Hub 0.1.2 для Android, APK, 2,8 МБ"></a>
   &nbsp;
   <a href="https://raw.githubusercontent.com/Pinkerton28/shm-hub/main/media/SHM-Hub-1080p60.mp4"><img src="media/video.svg" width="238" alt="Скачать обзор со звуком, MP4, 1080p60, 30 секунд"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/Pinkerton28/shm-hub/releases">Все версии</a> ·
-  <a href="https://github.com/Pinkerton28/shm-hub/tree/v0.1.1-source">Исходный код 0.1.1</a> ·
+  <a href="https://github.com/Pinkerton28/shm-hub/tree/v0.1.2">Исходный код 0.1.2</a> ·
   <a href="#как-проверить-apk">Проверить APK</a> ·
   <a href="CHANGELOG.md">Что нового</a> ·
   <a href="https://github.com/Pinkerton28/shm-hub/issues/new">Сообщить об ошибке</a>
@@ -103,17 +103,17 @@ python3 tools/verify_apk.py "$work/app/build/outputs/apk/release/app-release-uns
 
 В ветке `main` находятся [код приложения](app/src/main/java/dev/pinkerton/shmhub), [тесты](app/src/test/java/dev/pinkerton/shmhub) и [руководство для разработчиков](DEVELOPMENT.md). Для сборки конкретного выпуска выберите его тег.
 
-[Открыть код 0.1.1](https://github.com/Pinkerton28/shm-hub/tree/v0.1.1-source) · [Скачать исходники ZIP](https://github.com/Pinkerton28/shm-hub/archive/refs/tags/v0.1.1-source.zip)
+[Открыть код 0.1.2](https://github.com/Pinkerton28/shm-hub/tree/v0.1.2) · [Скачать исходники ZIP](https://github.com/Pinkerton28/shm-hub/archive/refs/tags/v0.1.2.zip)
 
-Для версии 0.1.1 используйте тег `v0.1.1-source`. Архивы **Source code** на странице выпуска `v0.1.1` содержат только материалы страницы, поскольку исходники опубликованы позже.
+Начиная с версии 0.1.2 исходный код и тег выпуска совпадают. Для версии 0.1.1 используйте тег `v0.1.1-source`.
 
 Для сборки нужны Android SDK 37 и JDK 25. Укажите путь к SDK в `ANDROID_HOME` или откройте проект в Android Studio.
 
 ```sh
-git clone --branch v0.1.1-source --single-branch https://github.com/Pinkerton28/shm-hub.git
-mkdir shm-hub-0.1.1
-git -C shm-hub archive HEAD | tar -xf - -C shm-hub-0.1.1
-cd shm-hub-0.1.1
+git clone --branch v0.1.2 --single-branch https://github.com/Pinkerton28/shm-hub.git
+mkdir shm-hub-0.1.2
+git -C shm-hub archive HEAD | tar -xf - -C shm-hub-0.1.2
+cd shm-hub-0.1.2
 ./gradlew testDebugUnitTest assembleRelease
 ```
 
