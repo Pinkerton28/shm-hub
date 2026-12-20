@@ -44,7 +44,9 @@ internal fun BillingScreen(connection: ShmConnection, target: BillingTarget, rev
         CardKind.TARIFF -> "Конфигурация"
         else -> "Settings"
     }
-    CardData(connection, target.id, revision, saved, fetch = { it.billingCard(target) }) { card ->
+    CardData(connection, target.id, revision, saved,
+        preview = { DownloadPreview(connection.downloads,target.kind.endpoint,target.id,target.owner) },
+        fetch = { it.billingCard(target) }) { card ->
         val extra = card.catalog
         val snapshot = card.snapshot
         editing?.let { action ->

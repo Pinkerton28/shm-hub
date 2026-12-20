@@ -110,7 +110,7 @@ internal fun SectionBrowser(
     var refreshReport by remember { mutableStateOf(false) }
     var charts by rememberSaveable { mutableStateOf(true) }
     val dashboard=section==ReadSection.ANALYTICS && charts && !searchRequested
-    var result by remember(query, reload) { mutableStateOf<ReadResult?>(null) }
+    var result by remember(query) { mutableStateOf<ReadResult?>(null) }
     var selected by remember(query, reload) { mutableStateOf<ReadRow?>(null) }
     val term = current.term
     var field by remember(query) { mutableStateOf(query.field) }
@@ -130,12 +130,16 @@ internal fun SectionBrowser(
         navigation.back()
     }
     BackHandler(stack.isNotEmpty() && selected == null, ::previous)
-    LaunchedEffect(query, reload) {
+    val part=DownloadPart.entries.firstOrNull { it.section==section }
+    val copyTime=connection.downloads.saved[part]?.time
+    LaunchedEffect(query, reload, copyTime) {
         snapshotFlow { connection.busy }.first { !it }
+        if (copyTime==null && result?.savedAt!=null) result=null
         val destination = query
         val attempt = reload
         val force = refreshReport && section==ReadSection.ANALYTICS
         refreshReport=false
+        loading=true
         connection.loadSection(destination,force) { data ->
             if (navigation.current === current && attempt == reload) result = data
         }
@@ -295,7 +299,11 @@ internal fun SectionBrowser(
                             imeAction = ImeAction.Search, autoCorrectEnabled = false
                         ), keyboardActions = KeyboardActions(onSearch = { search() }))
                 }
-                IconButton(onClick = { load(query) }, enabled = !loading) { Icon(Icons.Default.Refresh, "Обновить") }
+                IconButton(onClick = {
+                    if (part!=null && part in connection.downloads.options.parts && data?.savedAt!=null)
+                        connection.downloads.refresh(setOf(part))
+                    else load(query)
+                }, enabled = !loading) { Icon(Icons.Default.Refresh, "Обновить") }
             }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -308,6 +316,7 @@ internal fun SectionBrowser(
         }
         if (data != null) {
             if (data.statistics.isNotEmpty()) LogStatistics(data.statistics)
+            data.savedAt?.let { Caption("На устройстве · "+savedTime(it)) }
             if (data.hint.isNotBlank()) Caption(data.hint)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (section.paged && section.endpoint in tableSchemas)
@@ -362,6 +371,12 @@ internal fun SectionBrowser(
                                     row.task != null -> open(row.task.route)
                                     row.server != null -> open(row.server.route)
                                     row.billing != null -> open(row.billing.route)
+                                    row.record is ClientRecord.Promo && !row.record.redeemed && data.savedAt!=null -> {
+                                        connection.readCard({ api ->
+                                            api.uses(row.record.code).original
+                                                ?: throw ConnectionIssue.Failure("Обновите список промокодов")
+                                        }) { current.record=it }
+                                    }
                                     row.record != null -> current.record = row.record
                                     else -> selected = row
                                 }
@@ -499,7 +514,7 @@ internal class SectionLocation(val query: ReadQuery) {
     }
 }
 
-// Сохраняем только навигацию. Данные и исходники заново запрашиваются у текущей панели.
+// История переходов не содержит исходников или загруженных списков.
 internal class SectionNavigation(private val initial: ReadQuery) {
     val stack = mutableStateListOf<SectionLocation>()
     private val tabs = mutableMapOf<ReadSection, SectionLocation>()

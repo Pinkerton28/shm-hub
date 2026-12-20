@@ -15,6 +15,10 @@ internal enum class ReadPage(val title: String) {
 
 internal class ShmConnection(application: Application) : AndroidViewModel(application) {
     private val store = SessionStore(application)
+    internal val downloads = DownloadCenter(application,viewModelScope,::onDownloaded) {
+        disconnect()
+        error="Для обновления данных войдите снова."
+    }
     internal val library = SectionNavigation(ReadQuery(ReadSection.TEMPLATES))
     private var gateExpires = 0L
     var keepSession by mutableStateOf(false)
@@ -116,6 +120,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
                 error = "Не удалось восстановить вход. Войдите заново."
                 return@perform
             }
+            if (saved?.session == null) downloads.clearOrphans()
             if (saved == null) {
                 stage = Stage.ADDRESS
                 return@perform
@@ -172,6 +177,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     internal val templateDrafts = mutableStateMapOf<String,Pair<String,Document>>()
     internal val openTemplates = mutableStateListOf<String>()
     private fun clearData() {
+        downloads.forget()
         openUsers.clear()
         gridStates.clear()
         diagramDrafts.clear()
@@ -369,16 +375,85 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         updated = java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))
     }
 
+    private suspend fun cachedPayments(search:String,owner:Boolean,offset:Int):Batch<ShmPayment>? {
+        val id=search.toLongOrNull()
+        if (id==null && search.isNotBlank()) return null
+        val data=downloads.local(DownloadPart.PAYMENTS,offset,match=if (id==null) null else { row ->
+            row.taskId(if (owner) "user_id" else "id")==id
+        }) ?: return null
+        return Batch(data.objects("data").map { it.payment() },data.getInt("items"))
+    }
+
+    private suspend fun cachedUsers(search:String,offset:Int):Batch<ShmUser>? {
+        val data=downloads.local(DownloadPart.USERS,offset,match=if (search.isBlank()) null else { row ->
+            if (search.toLongOrNull()!=null) row.field("user_id")==search
+            else row.field("full_name").contains(search,true) || row.field("login").contains(search,true)
+        }) ?: return null
+        return Batch(data.objects("data").map(::downloadedUser),data.getInt("items"))
+    }
+
+    private suspend fun onDownloaded(part:DownloadPart) {
+        if (stage!=Stage.READY) return
+        when (part) {
+            DownloadPart.HOME -> {
+                val data=downloads.local(part) ?: return
+                val home=HomeCopy.read(data.getJSONArray("data").getJSONObject(0))
+                overview=home.report
+                recent=home.recent
+                updated=savedTime(data.getLong("savedAt"))
+            }
+            DownloadPart.PAYMENTS -> if (paySearch.isBlank() && payOffset==0) {
+                val data=cachedPayments("",true,0) ?: return
+                if (paySearch.isBlank() && payOffset==0) {
+                    payments=data
+                    recent=data.rows.take(3)
+                }
+            }
+            DownloadPart.USERS -> if (userSearch.isBlank() && userOffset==0) {
+                val data=cachedUsers("",0) ?: return
+                if (userSearch.isBlank() && userOffset==0) users=data
+            }
+            else -> Unit
+        }
+    }
+
     private suspend fun refreshData(initial: Batch<ShmUser>? = null) {
-        val api = ShmApi(requireNotNull(server), gate, session)
-        clearOverview()
+        val admin=requireNotNull(server)
+        val api = ShmApi(admin, gate, session)
+        val opening=stage!=Stage.READY
+        // Сначала проверяем действующий доступ администратора, затем показываем его копию.
         val first = initial ?: withContext(Dispatchers.IO) { api.users() }
-        stage = Stage.READY
+        if (opening) {
+            downloads.open(api,admin.origin(),requireNotNull(session),keepSession)
+            onStartCopies()
+        }
         users = first
-        payments = withContext(Dispatchers.IO) { api.payments() }
-        recent = payments?.rows.orEmpty().take(3)
-        overview = withContext(Dispatchers.IO) { api.overview(first.total) }
-        timestamp()
+        userSearch=""
+        userOffset=0
+        stage = Stage.READY
+        if (!opening || payments==null) {
+            payments = withContext(Dispatchers.IO) { api.payments() }
+            paySearch=""
+            payOffset=0
+            recent=payments?.rows.orEmpty().take(3)
+        }
+        if (!opening || overview==null) {
+            overview = withContext(Dispatchers.IO) { api.overview(first.total) }
+            timestamp()
+        }
+        if (!opening) downloads.refresh(setOf(DownloadPart.HOME,DownloadPart.USERS,DownloadPart.PAYMENTS))
+    }
+
+    private suspend fun onStartCopies() {
+        val home=downloads.local(DownloadPart.HOME)
+        if (home!=null) {
+            val value=HomeCopy.read(home.getJSONArray("data").getJSONObject(0))
+            overview=value.report
+            recent=value.recent
+            updated=savedTime(home.getLong("savedAt"))
+        }
+        payments=cachedPayments("",true,0)
+        if (home==null) recent=payments?.rows?.take(3).orEmpty()
     }
 
     fun refresh(tab: ReadPage, offset: Int = 0) {
@@ -391,17 +466,20 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
             when (tab) {
                 ReadPage.HOME -> refreshData()
                 ReadPage.USERS -> {
-                    users = null
-                    users = withContext(Dispatchers.IO) { api.users(query, offset) }
+                    val cached=cachedUsers(query,offset)
+                    if (cached!=null) {
+                        users=cached
+                        userOffset=offset
+                    }
+                    if (cached==null || query.isNotBlank() && query.toLongOrNull()==null) users = withContext(Dispatchers.IO) { api.users(query, offset) }
                     userOffset = offset
                 }
                 ReadPage.PAYMENTS -> {
-                    payments = null
-                    payments = withContext(Dispatchers.IO) { api.payments(digits, useUser, offset) }
+                    payments = cachedPayments(digits,useUser,offset)
+                        ?: withContext(Dispatchers.IO) { api.payments(digits, useUser, offset) }
                     payOffset = offset
                 }
             }
-            timestamp()
         }
     }
 
@@ -418,7 +496,8 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         if (stage != Stage.READY || busy) return
         val api = ShmApi(requireNotNull(server), gate, session)
         perform {
-            val result = withContext(Dispatchers.IO) { api.browse(query,refreshAnalytics) }
+            val cached = downloads.section(query)
+            val result = cached ?: withContext(Dispatchers.IO) { api.browse(query,refreshAnalytics) }
             loaded(result)
         }
     }
@@ -453,6 +532,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
             val result = withContext(Dispatchers.IO) { api.templates().apply(change) }
             if (change.action == TemplateAction.RENAME)
                 moveTemplateState(requireNotNull(change.original),change.target,templateDrafts,openTemplates)
+            downloads.changed(DownloadPart.TEMPLATES)
             complete(result)
             timestamp()
         }
@@ -475,6 +555,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         val api = ShmApi(requireNotNull(server), gate, session)
         perform {
             val result = withContext(Dispatchers.IO) { api.people().apply(change) }
+            downloads.changed(DownloadPart.USERS,DownloadPart.HOME)
             complete(result)
             if (change.kind == PeopleKind.USER || change.kind == PeopleKind.ACCOUNT) {
                 val search = userSearch.trim().removePrefix("#")
@@ -490,6 +571,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         val api = ShmApi(requireNotNull(server), gate, session)
         perform {
             val result = withContext(Dispatchers.IO) { api.tasks().apply(change) }
+            downloads.changed(DownloadPart.JOBS,DownloadPart.ARCHIVE,DownloadPart.SERVICES)
             complete(result)
             timestamp()
         }
@@ -500,6 +582,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         val api = ShmApi(requireNotNull(server), gate, session)
         perform {
             val result = withContext(Dispatchers.IO) { api.servers().apply(change) }
+            downloads.changed(DownloadPart.SERVERS,DownloadPart.EVENTS)
             complete(result)
             timestamp()
         }
@@ -510,6 +593,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         val api = ShmApi(requireNotNull(server), gate, session)
         perform {
             val result = withContext(Dispatchers.IO) { api.catalog().apply(change) }
+            downloads.changed(DownloadPart.CATALOG,DownloadPart.EVENTS)
             complete(result)
             timestamp()
         }
@@ -520,6 +604,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         val api = ShmApi(requireNotNull(server), gate, session)
         perform {
             val result = withContext(Dispatchers.IO) { api.records().apply(change) }
+            downloads.changed(DownloadPart.PROMO,DownloadPart.BONUSES,DownloadPart.USERS)
             complete(result)
             timestamp()
         }
@@ -530,6 +615,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         val api = ShmApi(requireNotNull(server), gate, session)
         perform {
             val result = withContext(Dispatchers.IO) { api.ledger().apply(command,preview) }
+            downloads.changed(DownloadPart.PAYMENTS,DownloadPart.SERVICES,DownloadPart.WITHDRAWALS,DownloadPart.USERS,DownloadPart.HOME)
             complete(result)
             if (users?.rows?.any { it.id == command.owner } == true) {
                 val current = withContext(Dispatchers.IO) { api.users(command.owner.toString()) }.rows.singleOrNull()
@@ -557,6 +643,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
                     Batch(rows, page.total - (page.rows.size - rows.size))
                 }
             }
+            downloads.changed(DownloadPart.USERS,DownloadPart.HOME,DownloadPart.PAYMENTS,DownloadPart.BONUSES,DownloadPart.SERVICES,DownloadPart.WITHDRAWALS)
             complete(result)
             if (command.action in listOf(ProfileAction.PAY, ProfileAction.BONUS, ProfileAction.DELETE)) {
                 if (command.action == ProfileAction.DELETE) userOffset = 0
@@ -585,6 +672,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
             users = users?.let { page ->
                 page.copy(rows = page.rows.map { if (it.id == result.id) result else it })
             }
+            downloads.changed(DownloadPart.USERS)
             saved()
         }
     }

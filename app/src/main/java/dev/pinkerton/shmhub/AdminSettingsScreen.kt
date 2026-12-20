@@ -60,6 +60,7 @@ internal fun ConfigurationScreen(connection: ShmConnection, open: Open, searchRe
     LaunchedEffect(search) { if (search) requester.requestFocus() }
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         SectionTabs(ReadSection.CONFIG, ReadSection.CONFIG, open) {}
+        TextButton(onClick={ connection.downloads.dialog=true }) { Text("Загрузка данных") }
         HorizontalDivider(color = colors.surfaceVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { picker = true }) { Icon(Icons.AutoMirrored.Filled.List, "Разделы конфигурации") }

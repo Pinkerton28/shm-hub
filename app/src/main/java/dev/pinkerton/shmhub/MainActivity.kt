@@ -103,6 +103,7 @@ fun Brand() {
 @Composable
 private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val live = connection != null
+    if (connection!=null) DownloadHost(connection)
     var exit by remember { mutableStateOf(false) }
     val prefs = LocalContext.current.getSharedPreferences("hub", 0)
     var panel by remember { mutableStateOf(prefs.getString("panel", "")!!.split('|').panelOrDefault()) }
@@ -245,6 +246,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
         }
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding()) {
+            if (connection!=null) DownloadIndicator(connection.downloads)
             if (connection!=null && connection.openUsers.isNotEmpty() &&
                 (profile || owner!=null || page in setOf(menuPage,usersPage,profilesPage))) {
                 OpenUsers(connection.openUsers,profileNumber(page) ?: owner,open,::closeUsers)

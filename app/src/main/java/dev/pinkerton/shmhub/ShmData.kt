@@ -53,6 +53,9 @@ internal fun HubMenu(open: Open, connection: ShmConnection?, connect: () -> Unit
             if (live) Item("Выйти", host.orEmpty(), icon = Icons.Default.Lock, onClick = exit)
             else Item("Подключить SHM", icon = Icons.Default.Lock, onClick = connect)
             entry(panelPage, panelPage)
+            if (connection!=null) Item("Загрузка данных",value="${connection.downloads.saved.size} из ${connection.downloads.options.parts.size}") {
+                connection.downloads.dialog=true
+            }
         }
         ThemePicker()
         if (connection!=null) PanelMenu(connection,open)
@@ -248,6 +251,15 @@ private fun LiveList(
         }, keyboardOptions = KeyboardOptions(
             keyboardType = if (users) KeyboardType.Text else KeyboardType.Number, imeAction = ImeAction.Search,
             autoCorrectEnabled = false), keyboardActions = KeyboardActions(onSearch = { fetch() }))
+    val part=if (users) DownloadPart.USERS else DownloadPart.PAYMENTS
+    connection.downloads.saved[part]?.let { info ->
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { Caption("Копия на устройстве · "+savedTime(info.time)) }
+            TextButton(onClick={ connection.downloads.refresh(setOf(part)) },enabled=connection.downloads.active!=part) {
+                Text("Обновить")
+            }
+        }
+    }
     val batch = if (users) connection.users else connection.payments
     val offset = if (users) connection.userOffset else connection.payOffset
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

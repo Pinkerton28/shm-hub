@@ -52,20 +52,20 @@ internal class SavedSession(
     }
 }
 
+internal fun newDeviceKey(alias: String): SecretKey {
+    val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+    generator.init(KeyGenParameterSpec.Builder(alias,
+        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+    return generator.generateKey()
+}
+
 internal class SessionStore(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "session.v1"))
     private val alias = "shm-hub.session.v1"
     private val keys by lazy { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
     private fun key() = keys.getKey(alias, null) as? SecretKey
-
-    private fun createKey(): SecretKey {
-        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(KeyGenParameterSpec.Builder(alias,
-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
-            .setKeySize(256).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
-        return generator.generateKey()
-    }
 
     fun read(): SavedSession? {
         if (!file.baseFile.exists()) return null
@@ -77,7 +77,7 @@ internal class SessionStore(context: Context) {
     fun revision() = generation
 
     fun save(value: SavedSession, expected: Long) {
-        val bytes = value.encrypt(key() ?: createKey())
+        val bytes = value.encrypt(key() ?: newDeviceKey(alias))
         synchronized(this) {
             if (generation != expected) return
             val stream = file.startWrite()

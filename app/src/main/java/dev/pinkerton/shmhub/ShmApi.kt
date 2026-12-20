@@ -176,7 +176,7 @@ internal fun dailyTotals(rows: List<ShmPayment>, today: LocalDate): Map<LocalDat
 
 private fun JSONObject.string(key: String) = if (isNull(key)) "" else optString(key)
 private fun JSONObject.requiredId(key: String) = string(key).toLongOrNull() ?: fail("SHM не вернул идентификатор")
-private fun JSONObject.payment() = ShmPayment(
+internal fun JSONObject.payment() = ShmPayment(
     requiredId("id"), requiredId("user_id"),
     string("money").toBigDecimalOrNull() ?: fail("Некорректная сумма платежа"),
     string("date"), string("pay_system_id")
@@ -195,6 +195,33 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
         if (objectValue.optInt("status", 200) >= 400 || objectValue.opt("error") is String &&
             objectValue.optString("error").isNotBlank()) fail("Запрос отклонен сервером SHM")
         return objectValue
+    }
+
+    fun downloadPage(part: DownloadPart, params: Map<String,String>): JSONObject {
+        require(part != DownloadPart.HOME)
+        return request(part.endpoint,params)
+    }
+
+    fun downloadDetails(part: DownloadPart): JSONObject {
+        val details = JSONObject()
+        try {
+            when (part) {
+                DownloadPart.SERVERS, DownloadPart.EVENTS -> {
+                    val groups = request(Endpoint.SERVER_GROUPS,mapOf("limit" to "0")).objects("data")
+                    details.put("groups",JSONArray(groups.map {
+                        JSONObject().put("group_id",it.field("group_id")).put("name",it.field("name")).put("transport",it.field("transport"))
+                    }))
+                }
+                DownloadPart.JOBS -> details.put("counts",JSONObject(statusCounts(request(Endpoint.JOB_STATUSES))))
+                DownloadPart.TEMPLATES -> request(Endpoint.FAVORITES).templatePayload().optJSONArray("favorites")?.let {
+                    details.put("favorites",JSONArray(it.strings()))
+                }
+                else -> Unit
+            }
+        } catch (_: ConnectionIssue.Failure) {
+            // Основной список доступен и без прав на дополнительные сведения.
+        }
+        return details
     }
 
     fun storage(record: ClientRecord.Storage): StorageContent =

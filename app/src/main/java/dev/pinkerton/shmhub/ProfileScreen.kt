@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.first
 @Composable
 internal fun <T : Any> CardData(
     connection: ShmConnection, id: Long, revision: Int, offset: Int = 0,
-    fetch: (ShmApi) -> T, content: @Composable (T) -> Unit
+    preview: (@Composable () -> Unit)? = null, fetch: (ShmApi) -> T, content: @Composable (T) -> Unit
 ) {
     var retry by remember(id) { mutableIntStateOf(0) }
     var data by remember(id, revision, offset, retry) { mutableStateOf<T?>(null) }
@@ -33,10 +33,14 @@ internal fun <T : Any> CardData(
     when {
         data != null -> content(requireNotNull(data))
         failure.isNotBlank() -> Column(Modifier.padding(20.dp)) {
+            preview?.invoke()
             Text(failure, color = colors.error)
             TextButton(onClick = { retry++ }) { Text("Повторить") }
         }
-        else -> LinearProgressIndicator(Modifier.fillMaxWidth())
+        else -> Column {
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+            preview?.invoke()
+        }
     }
 }
 
@@ -67,7 +71,9 @@ internal fun ProfileScreen(connection: ShmConnection, id: Long, revision: Int, o
     var account by remember(id, revision) { mutableStateOf<ProfileAccount?>(null) }
     var json by remember(id) { mutableStateOf(false) }
     fun related(route: String) = open("user:$id>$route")
-    CardData(connection, id, revision, saved, fetch = { it.profile(id) }) { user ->
+    CardData(connection, id, revision, saved,
+        preview = { DownloadPreview(connection.downloads,Endpoint.USERS,id) },
+        fetch = { it.profile(id) }) { user ->
         LaunchedEffect(user) { connection.openUsers[id]=user.name.ifBlank { user.login } }
         if (editing) ProfileEditor(user,connection,{ editing = false }) {
             editing = false
