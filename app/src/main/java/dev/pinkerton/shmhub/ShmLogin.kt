@@ -72,6 +72,8 @@ internal fun ShmScreen(connection: ShmConnection, window: Window) {
         if (!address) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = ::leave) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Назад") }
+            Brand()
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("SHM Hub",
                     fontWeight = FontWeight.Bold, fontSize = 18.sp)

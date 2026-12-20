@@ -1,6 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 82 82">
-<rect width="82" height="82" rx="20" fill="#101D38"/>
-<g transform="translate(-13 -13)">
-<path fill="#70E8CF" transform="rotate(0 54 54)" fill-rule="evenodd" d="M64.46 30 A8 8 0 1 1 64.46 41 H45 A3.75 3.75 0 0 0 45 48.5 H55.7 L49.35 59.5 H45 A14.75 14.75 0 0 1 45 30 Z M70.27 32.5 A3 3 0 1 0 70.27 38.5 A3 3 0 1 0 70.27 32.5 Z"/>
-<path fill="#769DFF" transform="rotate(180 54 54)" fill-rule="evenodd" d="M64.46 30 A8 8 0 1 1 64.46 41 H45 A3.75 3.75 0 0 0 45 48.5 H55.7 L49.35 59.5 H45 A14.75 14.75 0 0 1 45 30 Z M70.27 32.5 A3 3 0 1 0 70.27 38.5 A3 3 0 1 0 70.27 32.5 Z"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="18 18 72 72" role="img" aria-label="SHM hub">
+  <rect x="18" y="18" width="72" height="72" fill="#0B1630" rx="20" />
+  <g transform="translate(25.55 38) scale(0.98 1)" fill="#F5F9FF">
+    <path fill-rule="evenodd" transform="translate(0 0)" d="M16 0 H6 C2.1 0 0 2.2 0 6 V6.5 C0 10.1 2.1 12 5.9 12 H10.1 Q11.6 12 11.6 13.6 Q11.6 15.3 10 15.3 H0.3 V20 H10.3 C14.2 20 16.4 17.9 16.4 13.9 V13.4 C16.4 9.8 14.4 7.8 10.4 7.8 H6.4 Q4.8 7.8 4.8 6.2 Q4.8 4.7 6.4 4.7 H16 Z" />
+    <path fill-rule="evenodd" transform="translate(19 0)" d="M0 0 H5 V7.5 H11.5 V0 H16.5 V20 H11.5 V12.2 H5 V20 H0 Z" />
+    <path fill-rule="evenodd" transform="translate(38 0)" d="M0 20 V0 H5 L10 8.3 L15 0 H20 V20 H15.2 V8.6 L10 16.8 L4.8 8.6 V20 Z" />
+  </g>
+  <path fill="#55E6CD" d="M27 64 H49 L46.5 68 H29.5 Z" />
+  <g transform="translate(52 61) scale(1.02 1)" fill="#55E6CD">
+    <path fill-rule="evenodd" transform="translate(0 0)" d="M0 0 H2.2 V3.5 Q3.2 2.5 4.7 2.5 C6.6 2.5 7.6 3.7 7.6 5.7 V10 H5.4 V6 Q5.4 4.5 4 4.5 Q2.2 4.5 2.2 6.3 V10 H0 Z" />
+    <path fill-rule="evenodd" transform="translate(9 0)" d="M0 2.7 H2.2 V6.7 Q2.2 8.2 3.7 8.2 Q5.4 8.2 5.4 6.4 V2.7 H7.6 V10 H5.5 V9.1 Q4.6 10.2 2.9 10.2 Q0 10.2 0 7.1 Z" />
+    <path fill-rule="evenodd" transform="translate(18 0)" d="M0 0 H2.2 V3.5 Q3 2.5 4.7 2.5 C9.3 2.5 9.3 10.2 4.7 10.2 Q3 10.2 2.1 9.2 V10 H0 Z M2.2 6.35 C2.2 8.95 6 8.95 6 6.35 C6 3.75 2.2 3.75 2.2 6.35 Z" />
+  </g>
+</svg>

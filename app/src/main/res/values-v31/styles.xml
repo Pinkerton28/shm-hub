@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Hub" parent="Theme.Hub.Base">
+        <item name="android:windowSplashScreenBackground">@color/hub_ink</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/hub_mark</item>
+    </style>
+</resources>

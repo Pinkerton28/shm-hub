@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
@@ -94,8 +95,8 @@ val colors @Composable get() = MaterialTheme.colorScheme
 
 @Composable
 fun Brand() {
-    Box(Modifier.size(37.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF101D38)), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.hub_mark), null, Modifier.requiredSize(49.dp))
+    Box(Modifier.size(37.dp).clip(RoundedCornerShape(28)).background(colorResource(R.color.hub_ink)), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.hub_mark), null, Modifier.requiredSize(55.5.dp))
     }
 }
 

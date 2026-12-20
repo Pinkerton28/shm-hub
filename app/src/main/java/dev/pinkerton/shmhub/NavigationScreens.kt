@@ -104,7 +104,10 @@ internal fun PanelMenu(connection:ShmConnection,open:Open) {
         val context=LocalContext.current
         var copied by remember { mutableStateOf("") }
         val version=remember { context.packageManager.getPackageInfo(context.packageName,0).versionName.orEmpty() }
-        FieldRow("SHM Hub",version)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Brand()
+            FieldRow("SHM Hub",version)
+        }
         Caption(connection.server?.host.orEmpty())
         CardData(connection,0,0,fetch={ it.panelInfo() }) { info ->
             for ((label,item) in listOf("SHM Admin" to info.ui,"SHM" to info.backend)) {
