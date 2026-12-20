@@ -53,6 +53,9 @@ jobs:
         run: |
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "Сборка из $(git rev-parse HEAD)"
+          # Как и при локальном выпуске, Gradle получает исходники без служебной папки Git.
+          mkdir "$RUNNER_TEMP/shm-hub"
+          git archive --format=tar HEAD | tar -xf - -C "$RUNNER_TEMP/shm-hub"
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
@@ -65,11 +68,13 @@ jobs:
           test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
           java -version
       - name: Запустить тесты и собрать релиз без подписи
+        working-directory: ${{ runner.temp }}/shm-hub
         run: ./gradlew --no-daemon --console=plain testDebugUnitTest assembleRelease
       - name: Подготовить результат
         run: |
           mkdir -p output
-          cp app/build/outputs/apk/release/app-release-unsigned.apk output/SHM-Hub-unsigned.apk
+          cd "$RUNNER_TEMP/shm-hub"
+          cp app/build/outputs/apk/release/app-release-unsigned.apk "$GITHUB_WORKSPACE/output/SHM-Hub-unsigned.apk"
           python3 - <<'PY'
           import glob, xml.etree.ElementTree as ET
           suites = [ET.parse(p).getroot() for p in glob.glob('app/build/test-results/testDebugUnitTest/TEST-*.xml')]
