@@ -55,6 +55,8 @@
 
 ## Исходный код и самостоятельная сборка
 
+В ветке `main` находятся [код приложения](app/src/main/java/dev/pinkerton/shmhub), [тесты](app/src/test/java/dev/pinkerton/shmhub) и [руководство для разработчиков](DEVELOPMENT.md). Для сборки конкретного выпуска выберите его тег.
+
 [Открыть код 0.1.1](https://github.com/Pinkerton28/shm-hub/tree/v0.1.1-source) · [Скачать исходники ZIP](https://github.com/Pinkerton28/shm-hub/archive/refs/tags/v0.1.1-source.zip)
 
 Для версии 0.1.1 используйте тег `v0.1.1-source`. Архивы **Source code** на странице выпуска `v0.1.1` содержат только материалы страницы, поскольку исходники опубликованы позже.

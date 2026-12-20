@@ -1,0 +1,11 @@
+<resources>
+    <color name="hub_ink">#0B1630</color>
+    <style name="Theme.Hub.Base" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/hub_ink</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+    <style name="Theme.Hub" parent="Theme.Hub.Base">
+        <item name="android:windowBackground">@drawable/hub_launch</item>
+    </style>
+</resources>
