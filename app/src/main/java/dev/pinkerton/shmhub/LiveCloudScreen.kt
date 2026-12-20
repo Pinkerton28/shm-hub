@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -212,6 +215,14 @@ private fun TopUp(connection:ShmConnection,login:String,close:()->Unit) {
     }
 }
 
+private val subscriptionBenefits = listOf(
+    "Техническую поддержку от интеграторов и разработчиков SHM",
+    "Доступ в закрытую группу Telegram для получения поддержки в режиме online",
+    "Скидку 10% и бесплатные обновления для Платежных систем и Шаблонов",
+    "Работу с промокодами",
+    "Конвертер валют для проведения операций в иностранных валютах и приема платежей Telegram (Звезды)"
+)
+
 @Composable
 private fun CloudSubscription(connection:ShmConnection,data:CloudData,done:(String)->Unit) {
     val sub = data.subscription
@@ -234,7 +245,18 @@ private fun CloudSubscription(connection:ShmConnection,data:CloudData,done:(Stri
         Label("Подписка SHM")
         var benefits by remember { mutableStateOf(false) }
         TextButton(onClick={ benefits=!benefits }) { Text("Преимущества подписки") }
-        if (benefits) Caption("По описанию SHM Admin 3.10.0 подписка включает поддержку и закрытую группу, скидку 10% и обновления платежных систем и шаблонов, промокоды и конвертер валют. Перед оплатой проверьте действующие условия SHM Cloud.")
+        if (benefits) Group {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Приобретая подписку Вы получаете:", style = MaterialTheme.typography.titleSmall)
+                for (benefit in subscriptionBenefits) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Icon(Icons.Outlined.CheckCircle, contentDescription = null,
+                            modifier = Modifier.size(20.dp), tint = Color(0xFF009B72))
+                        Caption(benefit)
+                    }
+                }
+            }
+        }
         Group {
             FieldRow("Статус",when (status) {
                 "ACTIVE" -> "Активно"
