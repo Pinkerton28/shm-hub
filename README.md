@@ -58,9 +58,9 @@
 
 При каждом изменении `main` [GitHub Actions](https://github.com/Pinkerton28/shm-hub/actions/workflows/apk.yml) запускает тесты и собирает приложение без подписи. При ручном запуске можно указать тег уже опубликованной версии. Когда выходит релиз, отдельная задача скачивает опубликованный APK, проверяет сертификат и сравнивает содержимое с чистой сборкой. Закрытый ключ остается у автора.
 
-**Версия 0.1.1** · [Исходники](https://github.com/Pinkerton28/shm-hub/tree/v0.1.1-source) · [Запуск проверки](https://github.com/Pinkerton28/shm-hub/actions/runs/50619592488) · [Отчет](verification/v0.1.1.txt) · [Подтверждение GitHub](https://github.com/Pinkerton28/shm-hub/attestations/84169846)
+**Версия 0.1.2** · [Исходники](https://github.com/Pinkerton28/shm-hub/tree/v0.1.2) · [Запуск проверки](https://github.com/Pinkerton28/shm-hub/actions/runs/50637940430) · [Отчет](verification/v0.1.2.txt) · [Подтверждение GitHub](https://github.com/Pinkerton28/shm-hub/attestations/84210692)
 
-В выпуске 0.1.1 проверены 615 файлов и подпись приложения. Чтобы проверить свой файл, вычислите его SHA-256 и сравните с `release_sha256` в отчете. Для неподписанного APK указан другой хеш, `unsigned_sha256`.
+В выпуске 0.1.2 проверены 413 файлов и подпись приложения. Чтобы проверить свой файл, вычислите его SHA-256 и сравните с `release_sha256` в отчете. Для неподписанного APK указан другой хеш, `unsigned_sha256`.
 
 <details>
 <summary><strong>Команды для проверки</strong></summary>
@@ -69,28 +69,28 @@
 
 | Система | Команда |
 | :--- | :--- |
-| macOS | `shasum -a 256 SHM-Hub-0.1.1.apk` |
-| Linux | `sha256sum SHM-Hub-0.1.1.apk` |
-| Windows PowerShell | `Get-FileHash .\SHM-Hub-0.1.1.apk -Algorithm SHA256` |
+| macOS | `shasum -a 256 SHM-Hub-0.1.2.apk` |
+| Linux | `sha256sum SHM-Hub-0.1.2.apk` |
+| Windows PowerShell | `Get-FileHash .\SHM-Hub-0.1.2.apk -Algorithm SHA256` |
 
 Чтобы проверить происхождение самого отчета, используйте [GitHub CLI](https://cli.github.com/) из корня ветки `main`.
 
 ```sh
-gh attestation verify verification/v0.1.1.txt \
+gh attestation verify verification/v0.1.2.txt \
   --repo Pinkerton28/shm-hub \
   --signer-workflow Pinkerton28/shm-hub/.github/workflows/apk.yml \
-  --signer-digest 49b85fbbf7a69f37804f17e87d6e9b1dc0cefed1 \
+  --signer-digest c66b2fbfec8bdb45f9519da404359d28be3c7065 \
   --deny-self-hosted-runners
 ```
 
 Можно повторить сравнение локально. Понадобятся Python 3 и `apksigner` из Android SDK Build Tools. Запускайте команды из корня ветки `main`. Положите скачанный APK рядом с папкой проекта. Скрипт проверяет подпись и сравнивает каждый файл с вашей сборкой.
 
 ```sh
-git fetch origin tag v0.1.1-source
+git fetch origin tag v0.1.2
 work=$(mktemp -d)
-git archive v0.1.1-source | tar -xf - -C "$work"
+git archive v0.1.2 | tar -xf - -C "$work"
 (cd "$work" && ./gradlew testDebugUnitTest assembleRelease)
-python3 tools/verify_apk.py "$work/app/build/outputs/apk/release/app-release-unsigned.apk" ../SHM-Hub-0.1.1.apk
+python3 tools/verify_apk.py "$work/app/build/outputs/apk/release/app-release-unsigned.apk" ../SHM-Hub-0.1.2.apk
 ```
 
 Собирать нужно из архива вне каталога Git. При обычной сборке из клона Gradle добавляет в APK сведения о локальном коммите, из-за чего сравнение не пройдет.
