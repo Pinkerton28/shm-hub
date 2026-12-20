@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="62" viewBox="0 0 238 62" role="img" aria-label="Обзор со звуком">
+  <rect x="1" y="1" width="236" height="60" rx="16" fill="#0B1630" stroke="#455B82"/>
+  <circle cx="32" cy="31" r="13" fill="none" stroke="#55E6CD" stroke-width="2"/>
+  <path d="M29 24.7 39 31l-10 6.3Z" fill="#55E6CD"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="60" y="28" font-size="18" font-weight="700" fill="#F5F9FF">Обзор со звуком</text>
+    <text x="60" y="46" font-size="13" fill="#BFCEE9">MP4 · 1080p60 · 30 с</text>
+  </g>
+</svg>

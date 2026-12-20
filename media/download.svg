@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="238" height="62" viewBox="0 0 238 62" role="img" aria-label="Скачать APK для Android">
+  <rect x="1" y="1" width="236" height="60" rx="16" fill="#55E6CD" stroke="#38C4AF"/>
+  <g fill="none" stroke="#0B1630" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4">
+    <path d="M32 18v17m-7-7 7 7 7-7M21 36v4q0 3 3 3h16q3 0 3-3v-4"/>
+  </g>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#0B1630">
+    <text x="60" y="28" font-size="18" font-weight="700">Скачать APK</text>
+    <text x="60" y="46" font-size="13">0.1.1 · 11,6 МБ</text>
+  </g>
+</svg>
