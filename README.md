@@ -22,6 +22,7 @@
 
 <p align="center">
   <a href="https://github.com/Pinkerton28/shm-hub/releases">Все версии</a> ·
+  <a href="https://github.com/Pinkerton28/shm-hub/tree/v0.1.1-source">Исходный код 0.1.1</a> ·
   <a href="CHANGELOG.md">Что нового</a> ·
   <a href="https://github.com/Pinkerton28/shm-hub/issues/new">Сообщить об ошибке</a>
 </p>
@@ -51,6 +52,22 @@
 
 > [!IMPORTANT]
 > После подключения действия в приложении меняют данные на вашем сервере. Перед подтверждением проверьте пользователя, услугу и сумму.
+
+## Исходный код и самостоятельная сборка
+
+[Открыть код 0.1.1](https://github.com/Pinkerton28/shm-hub/tree/v0.1.1-source) · [Скачать исходники ZIP](https://github.com/Pinkerton28/shm-hub/archive/refs/tags/v0.1.1-source.zip)
+
+Для версии 0.1.1 используйте тег `v0.1.1-source`. Архивы **Source code** на странице выпуска `v0.1.1` содержат только материалы страницы, поскольку исходники опубликованы позже.
+
+Для сборки нужны Android SDK 37 и JDK 25. Укажите путь к SDK в `ANDROID_HOME` или откройте проект в Android Studio.
+
+```sh
+git clone --branch v0.1.1-source --single-branch https://github.com/Pinkerton28/shm-hub.git
+cd shm-hub
+./gradlew testDebugUnitTest assembleRelease
+```
+
+Готовый файл находится в `app/build/outputs/apk/release/app-release-unsigned.apk`. Перед установкой [подпишите APK своим ключом](https://developer.android.com/studio/publish/app-signing). Для обновлений собственной сборки сохраняйте этот ключ. Сборку с другой подписью Android не установит поверх APK из релиза.
 
 ## Загрузка данных
 
