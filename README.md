@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://github.com/Pinkerton28/shm-hub/releases/download/v0.1.1/SHM-Hub-1080p60.mp4">
+  <a href="https://raw.githubusercontent.com/Pinkerton28/shm-hub/main/media/SHM-Hub-1080p60.mp4">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="media/shm-hub.jpg">
       <img src="media/shm-hub.webp" width="100%" alt="SHM Hub для Android. Обзор приложения за 30 секунд. Нажмите, чтобы скачать видео со звуком.">
@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://github.com/Pinkerton28/shm-hub/releases/download/v0.1.1/SHM-Hub-0.1.1.apk"><img src="media/download.svg" width="238" alt="Скачать SHM Hub 0.1.1 для Android, APK, 11,6 МБ"></a>
   &nbsp;
-  <a href="https://github.com/Pinkerton28/shm-hub/releases/download/v0.1.1/SHM-Hub-1080p60.mp4"><img src="media/video.svg" width="238" alt="Скачать обзор со звуком, MP4, 1080p60, 30 секунд"></a>
+  <a href="https://raw.githubusercontent.com/Pinkerton28/shm-hub/main/media/SHM-Hub-1080p60.mp4"><img src="media/video.svg" width="238" alt="Скачать обзор со звуком, MP4, 1080p60, 30 секунд"></a>
 </p>
 
 <p align="center">
