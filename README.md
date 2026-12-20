@@ -23,6 +23,7 @@
 <p align="center">
   <a href="https://github.com/Pinkerton28/shm-hub/releases">Все версии</a> ·
   <a href="https://github.com/Pinkerton28/shm-hub/tree/v0.1.1-source">Исходный код 0.1.1</a> ·
+  <a href="#как-проверить-apk">Проверить APK</a> ·
   <a href="CHANGELOG.md">Что нового</a> ·
   <a href="https://github.com/Pinkerton28/shm-hub/issues/new">Сообщить об ошибке</a>
 </p>
@@ -53,6 +54,51 @@
 > [!IMPORTANT]
 > После подключения действия в приложении меняют данные на вашем сервере. Перед подтверждением проверьте пользователя, услугу и сумму.
 
+## Как проверить APK
+
+При каждом изменении `main` [GitHub Actions](https://github.com/Pinkerton28/shm-hub/actions/workflows/apk.yml) запускает тесты и собирает приложение без подписи. При ручном запуске можно указать тег уже опубликованной версии. Когда выходит релиз, отдельная задача скачивает опубликованный APK, проверяет сертификат и сравнивает содержимое с чистой сборкой. Закрытый ключ остается у автора.
+
+**Версия 0.1.1** · [Исходники](https://github.com/Pinkerton28/shm-hub/tree/v0.1.1-source) · [Запуск проверки](https://github.com/Pinkerton28/shm-hub/actions/runs/50619592488) · [Отчет](verification/v0.1.1.txt) · [Подтверждение GitHub](https://github.com/Pinkerton28/shm-hub/attestations/84169846)
+
+В выпуске 0.1.1 проверены 615 файлов и подпись приложения. Чтобы проверить свой файл, вычислите его SHA-256 и сравните с `release_sha256` в отчете. Для неподписанного APK указан другой хеш, `unsigned_sha256`.
+
+<details>
+<summary><strong>Команды для проверки</strong></summary>
+
+В папке со скачанным файлом выполните одну из команд.
+
+| Система | Команда |
+| :--- | :--- |
+| macOS | `shasum -a 256 SHM-Hub-0.1.1.apk` |
+| Linux | `sha256sum SHM-Hub-0.1.1.apk` |
+| Windows PowerShell | `Get-FileHash .\SHM-Hub-0.1.1.apk -Algorithm SHA256` |
+
+Чтобы проверить происхождение самого отчета, используйте [GitHub CLI](https://cli.github.com/) из корня ветки `main`.
+
+```sh
+gh attestation verify verification/v0.1.1.txt \
+  --repo Pinkerton28/shm-hub \
+  --signer-workflow Pinkerton28/shm-hub/.github/workflows/apk.yml \
+  --signer-digest 49b85fbbf7a69f37804f17e87d6e9b1dc0cefed1 \
+  --deny-self-hosted-runners
+```
+
+Можно повторить сравнение локально. Понадобятся Python 3 и `apksigner` из Android SDK Build Tools. Запускайте команды из корня ветки `main`. Положите скачанный APK рядом с папкой проекта. Скрипт проверяет подпись и сравнивает каждый файл с вашей сборкой.
+
+```sh
+git fetch origin tag v0.1.1-source
+work=$(mktemp -d)
+git archive v0.1.1-source | tar -xf - -C "$work"
+(cd "$work" && ./gradlew testDebugUnitTest assembleRelease)
+python3 tools/verify_apk.py "$work/app/build/outputs/apk/release/app-release-unsigned.apk" ../SHM-Hub-0.1.1.apk
+```
+
+Собирать нужно из архива вне каталога Git. При обычной сборке из клона Gradle добавляет в APK сведения о локальном коммите, из-за чего сравнение не пройдет.
+
+Сверяются имена и содержимое каждого файла внутри APK. В подписанной версии допускаются только три дополнительных файла подписи в `META-INF`. Отдельно проверяются подписи Android v2 и v3 и сертификат. Упаковка ZIP и блок подписи могут отличаться. Проверка подтверждает соответствие содержимого опубликованному коду, но сама по себе не оценивает безопасность кода.
+
+</details>
+
 ## Исходный код и самостоятельная сборка
 
 В ветке `main` находятся [код приложения](app/src/main/java/dev/pinkerton/shmhub), [тесты](app/src/test/java/dev/pinkerton/shmhub) и [руководство для разработчиков](DEVELOPMENT.md). Для сборки конкретного выпуска выберите его тег.
@@ -65,7 +111,9 @@
 
 ```sh
 git clone --branch v0.1.1-source --single-branch https://github.com/Pinkerton28/shm-hub.git
-cd shm-hub
+mkdir shm-hub-0.1.1
+git -C shm-hub archive HEAD | tar -xf - -C shm-hub-0.1.1
+cd shm-hub-0.1.1
 ./gradlew testDebugUnitTest assembleRelease
 ```
 

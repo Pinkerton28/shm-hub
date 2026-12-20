@@ -1,0 +1,9 @@
+Коммит 3e28a80b5a282809c845ce2043cd34dd50402abb
+fbcca621419e9e884ee88c85a7b7bad4af76185cef122d31544d3881f5c0cd21  output/SHM-Hub-unsigned.apk
+Релиз v0.1.1
+{
+  "files": 615,
+  "unsigned_sha256": "fbcca621419e9e884ee88c85a7b7bad4af76185cef122d31544d3881f5c0cd21",
+  "release_sha256": "f31516e8fc9e7921015958a82327769b207daf98c165c1a9d3f2eec0a7fd74a2",
+  "certificate_sha256": "c940d08287ffc73aecf908d1f06c011c69d8b4e3e419000c233ed39ab7fde016"
+}
