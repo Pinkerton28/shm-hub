@@ -85,7 +85,7 @@ internal fun ShmScreen(connection: ShmConnection) {
                     if (!connection.busy) TextButton(onClick = connection::start) { Text("Повторить") }
                 }
                 Stage.GATE, Stage.LOGIN -> key(connection.stage) { SignIn(connection) }
-                Stage.READY, Stage.DEMO -> Unit
+                Stage.READY, Stage.DEMO, Stage.LOCKED -> Unit
             }
         }
     }
@@ -189,6 +189,13 @@ private fun SignIn(connection: ShmConnection) {
             Checkbox(checked = connection.keepSession, onCheckedChange = null, enabled = !connection.busy)
             Spacer(Modifier.width(10.dp))
             Text("Оставаться в системе", fontSize = 15.sp)
+        }
+        if (connection.keepSession) {
+            val deviceSecure = remember(context) { canUnlockDevice(context) }
+            Caption(
+                if (deviceSecure) "При запуске и после паузы запросит отпечаток или PIN устройства."
+                else "На устройстве не задана блокировка экрана. Вход откроется без дополнительной проверки."
+            )
         }
         if (connection.error.isNotEmpty()) Text(connection.error, Modifier.padding(top = 12.dp), color = colors.error)
         Spacer(Modifier.height(18.dp))

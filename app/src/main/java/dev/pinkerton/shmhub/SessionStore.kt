@@ -69,6 +69,8 @@ internal class SessionStore(context: Context) {
     private val keys by lazy { KeyStore.getInstance("AndroidKeyStore").apply { load(null) } }
     private fun key() = keys.getKey(alias, null) as? SecretKey
 
+    fun hasSaved(): Boolean = file.baseFile.isFile
+
     fun read(): SavedSession? {
         if (!file.baseFile.exists()) return null
         return SavedSession.decrypt(file.readFully(), requireNotNull(key()))

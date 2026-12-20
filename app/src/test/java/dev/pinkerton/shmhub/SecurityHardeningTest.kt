@@ -102,4 +102,21 @@ class SecurityHardeningTest {
         assertEquals(1, page.getInt("items"))
         assertEquals(7, page.objects("data").single().getInt("id"))
     }
+
+    @Test fun relockTimeoutLogic() {
+        assertFalse(shouldRelock(null, 1_000_000L))
+        assertFalse(shouldRelock(100_000L, 100_000L))
+        assertFalse(shouldRelock(100_000L, 399_999L))
+        assertTrue(shouldRelock(100_000L, 400_000L))
+        assertTrue(shouldRelock(100_000L, 500_000L))
+        assertTrue(shouldRelock(500_000L, 100_000L))
+    }
+
+    @Test fun criticalEnumsPreserveStableNames() {
+        assertEquals(HubTheme.DARK, HubTheme.valueOf("DARK"))
+        assertEquals(DownloadPart.PAYMENTS, DownloadPart.valueOf("PAYMENTS"))
+        assertEquals(Endpoint.LOGIN, Endpoint.valueOf("LOGIN"))
+        assertEquals(ActionMode.SERVER, ActionMode.valueOf("SERVER"))
+        assertEquals(Stage.LOCKED, Stage.valueOf("LOCKED"))
+    }
 }

@@ -53,6 +53,16 @@ internal fun ThemePicker() {
 class MainActivity : ComponentActivity() {
     private val connection by viewModels<ShmConnection>()
 
+    override fun onStart() {
+        super.onStart()
+        connection.onForegrounded()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) connection.onBackgrounded()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -79,9 +89,15 @@ class MainActivity : ComponentActivity() {
                 surface = Color.White, surfaceVariant = Color(0xFFE9EFFB),
                 onSurfaceVariant = Color(0xFF52617A), onSurface = Color(0xFF11213C)
             )
+            var liveHistory by rememberSaveable { mutableStateOf(homePage) }
+            LaunchedEffect(connection.stage) {
+                if (connection.stage == Stage.ADDRESS || connection.stage == Stage.DEMO) {
+                    liveHistory = homePage
+                }
+            }
             DisposableEffect(connection.stage) {
                 when (connection.stage) {
-                    Stage.CHECK, Stage.GATE, Stage.LOGIN -> {
+                    Stage.LOCKED, Stage.CHECK, Stage.GATE, Stage.LOGIN -> {
                         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
                     }
@@ -100,7 +116,10 @@ class MainActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalThemeChoice provides (choice to change)) {
                     when (connection.stage) {
                         Stage.DEMO -> key("demo") { Hub(null, connection::disconnect) }
-                        Stage.READY -> key("live") { Hub(connection, connection::disconnect) }
+                        Stage.LOCKED -> LockScreen(onUnlock = connection::unlock, onForget = connection::disconnect)
+                        Stage.READY -> key("live") {
+                            Hub(connection, connection::disconnect, liveHistory) { liveHistory = it }
+                        }
                         else -> ShmScreen(connection)
                     }
                 }
@@ -120,13 +139,22 @@ fun Brand() {
 }
 
 @Composable
-private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
+private fun Hub(
+    connection: ShmConnection?,
+    connect: () -> Unit,
+    externalHistory: String? = null,
+    onHistoryChange: ((String) -> Unit)? = null
+) {
     val live = connection != null
     if (connection!=null) DownloadHost(connection)
     var exit by remember { mutableStateOf(false) }
     val prefs = LocalContext.current.getSharedPreferences("hub", 0)
     var panel by remember { mutableStateOf(prefs.getString("panel", "")!!.split('|').panelOrDefault()) }
-    var history by rememberSaveable { mutableStateOf(homePage) }
+    var localHistory by rememberSaveable { mutableStateOf(homePage) }
+    val history = externalHistory ?: localHistory
+    val setHistory: (String) -> Unit = { next ->
+        if (onHistoryChange != null) onHistoryChange(next) else localHistory = next
+    }
     var searchRequested by remember { mutableStateOf(false) }
     val savedPages = rememberSaveableStateHolder()
     val screen = history.substringAfterLast('|')
@@ -149,14 +177,14 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
     val open: Open = { target ->
         val path = history.split('|')
         val existing = path.indexOf(target)
-        history = if (existing < 0) "$history|$target" else path.take(existing + 1).joinToString("|")
+        setHistory(if (existing < 0) "$history|$target" else path.take(existing + 1).joinToString("|"))
     }
     fun closeUsers(ids:Set<Long>) {
         val session = connection ?: return
         ids.forEach { session.openUsers.remove(it) }
-        history=withoutProfiles(history,ids)
+        setHistory(withoutProfiles(history,ids))
     }
-    val back: () -> Unit = { history = history.substringBeforeLast('|', homePage) }
+    val back: () -> Unit = { setHistory(history.substringBeforeLast('|', homePage)) }
     BackHandler(hasBack, back)
     val title = when {
         !valid -> "404"
@@ -242,7 +270,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                         }
                         Column(Modifier.weight(if (label.length >= 10) 1.36f else 1f)
                             .selectableTab(active, enabled) {
-                                history = if (route == homePage) homePage else "$homePage|$route"
+                                setHistory(if (route == homePage) homePage else "$homePage|$route")
                             }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(52.dp, 30.dp).clip(CircleShape)
                                 .background(if (active) colors.surfaceVariant else Color.Transparent),
@@ -271,9 +299,9 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                 OpenUsers(connection.openUsers,profileNumber(page) ?: owner,open,::closeUsers)
             }
             savedPages.SaveableStateProvider(if (live) "live:$screen" else "demo:${demo.cloud.user}:$page") {
-                if (!valid) UnknownPage { history=homePage }
+                if (!valid) UnknownPage { setHistory(homePage) }
                 else if (page==swaggerPage && connection!=null)
-                    SwaggerScreen(connection,searchRequested,{ searchRequested=false }) { history=homePage }
+                    SwaggerScreen(connection,searchRequested,{ searchRequested=false }) { setHistory(homePage) }
                 else if (page == panelPage) Panel(panel) { next ->
                     panel = next
                     prefs.edit { putString("panel", next.joinToString("|")) }
@@ -306,7 +334,7 @@ private fun Hub(connection: ShmConnection?, connect: () -> Unit) {
                         ShmData(connection, page, open, searchRequested, owner, revision, navigation,
                             deleted = {
                                 profileNumber(page)?.let { connection.openUsers.remove(it) }
-                                history = "$homePage|$profilesPage"
+                                setHistory("$homePage|$profilesPage")
                             }) { searchRequested = false }
                     }
                 } else Pages(page, open, searchRequested) { searchRequested = false }

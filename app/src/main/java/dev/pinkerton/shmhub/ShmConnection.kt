@@ -8,7 +8,7 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.*
 import javax.net.ssl.SSLException
 
-internal enum class Stage { ADDRESS, DEMO, CHECK, GATE, LOGIN, READY }
+internal enum class Stage { ADDRESS, DEMO, LOCKED, CHECK, GATE, LOGIN, READY }
 internal enum class ReadPage(val title: String) {
     HOME("Главная"), USERS("Пользователи"), PAYMENTS("Платежи")
 }
@@ -107,8 +107,18 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     private var gate = ""
     private var session: String? = null
     private var job: Job? = null
+    private var backgroundedAt: Long? = null
 
     init {
+        if (store.hasSaved() && canUnlockDevice(application)) {
+            keepSession = true
+            stage = Stage.LOCKED
+        } else {
+            restoreSavedSession()
+        }
+    }
+
+    private fun restoreSavedSession() {
         stage = Stage.CHECK
         perform {
             val saved = try {
@@ -136,6 +146,30 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
             gateExpires = saved.expires
             session = saved.session
             resumeLogin(saved.admin)
+        }
+    }
+
+    fun unlock() {
+        if (stage != Stage.LOCKED) return
+        backgroundedAt = null
+        if (session != null && server != null) {
+            stage = Stage.READY
+        } else {
+            restoreSavedSession()
+        }
+    }
+
+    fun onBackgrounded(nowMs: Long = android.os.SystemClock.elapsedRealtime()) {
+        if (stage == Stage.READY && keepSession) {
+            backgroundedAt = nowMs
+        }
+    }
+
+    fun onForegrounded(nowMs: Long = android.os.SystemClock.elapsedRealtime()) {
+        val since = backgroundedAt
+        backgroundedAt = null
+        if (stage == Stage.READY && keepSession && shouldRelock(since, nowMs) && canUnlockDevice(getApplication())) {
+            stage = Stage.LOCKED
         }
     }
 
@@ -224,6 +258,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         library.reset()
         job?.cancel()
         job = null
+        backgroundedAt = null
         busy = false
         gateExpires = 0L
         keepSession = false

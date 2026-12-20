@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -24,11 +25,11 @@ internal fun TopologyScreen(connection:ShmConnection,open:Open,searchRequested:B
     var revision by remember { mutableIntStateOf(0) }
     var notice by remember { mutableStateOf("") }
     val events = remember { mutableStateListOf<String>().apply { addAll(eventNames.keys) } }
-    var panelWidth by remember { mutableFloatStateOf(340f) }
-    var panelHeight by remember { mutableFloatStateOf(260f) }
+    var panelWidth by rememberSaveable { mutableFloatStateOf(340f) }
+    var panelHeight by rememberSaveable { mutableFloatStateOf(260f) }
     var term by remember { mutableStateOf("") }
-    var selected by remember(event) { mutableStateOf<String?>(null) }
-    var list by remember { mutableStateOf(false) }
+    var selected by rememberSaveable(event) { mutableStateOf<String?>(null) }
+    var list by rememberSaveable { mutableStateOf(false) }
     key(event,revision) {
         CardData(connection,0,revision,fetch = { it.diagram().load(event) }) { data ->
             val graph = data.graph
