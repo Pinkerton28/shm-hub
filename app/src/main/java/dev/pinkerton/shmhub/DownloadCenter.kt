@@ -95,9 +95,10 @@ internal class DownloadCenter(
         issue=""
         blockedUntil=0
         paused=false
-        if (old!=null) {
-            old.close()
-            erasing=cleanupScope.launch { old.erase() }
+        old?.close()
+        erasing=cleanupScope.launch {
+            old?.erase()
+            root.listFiles()?.forEach { it.deleteRecursively() }
         }
     }
 
