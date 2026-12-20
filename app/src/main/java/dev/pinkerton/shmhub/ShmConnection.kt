@@ -23,6 +23,8 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     private var gateExpires = 0L
     var keepSession by mutableStateOf(false)
         private set
+    var unlockMode by mutableStateOf(loadUnlockMode(application))
+        private set
     var passkeyEnabled by mutableStateOf(false)
         private set
 
@@ -110,7 +112,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     private var backgroundedAt: Long? = null
 
     init {
-        if (store.hasSaved() && canUnlockDevice(application)) {
+        if (store.hasSaved() && unlockMode.enabled && canUnlockDevice(application)) {
             keepSession = true
             stage = Stage.LOCKED
         } else {
@@ -159,8 +161,23 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun changeUnlockMode(mode: UnlockMode) {
+        unlockMode = mode
+        saveUnlockMode(getApplication(), mode)
+        if (!mode.enabled || mode.timeoutMs == null) {
+            backgroundedAt = null
+        }
+    }
+
+    fun lockNow() {
+        if (stage == Stage.READY && keepSession && unlockMode.enabled && canUnlockDevice(getApplication())) {
+            backgroundedAt = null
+            stage = Stage.LOCKED
+        }
+    }
+
     fun onBackgrounded(nowMs: Long = android.os.SystemClock.elapsedRealtime()) {
-        if (stage == Stage.READY && keepSession) {
+        if (stage == Stage.READY && keepSession && unlockMode.timeoutMs != null) {
             backgroundedAt = nowMs
         }
     }
@@ -168,7 +185,7 @@ internal class ShmConnection(application: Application) : AndroidViewModel(applic
     fun onForegrounded(nowMs: Long = android.os.SystemClock.elapsedRealtime()) {
         val since = backgroundedAt
         backgroundedAt = null
-        if (stage == Stage.READY && keepSession && shouldRelock(since, nowMs) && canUnlockDevice(getApplication())) {
+        if (stage == Stage.READY && keepSession && shouldRelock(since, nowMs, unlockMode) && canUnlockDevice(getApplication())) {
             stage = Stage.LOCKED
         }
     }

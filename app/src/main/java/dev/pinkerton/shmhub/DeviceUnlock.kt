@@ -10,22 +10,54 @@ import android.os.Build
 import android.os.CancellationSignal
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.edit
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal const val relockTimeoutMs = 300_000L
+internal enum class UnlockMode(val label: String, val timeoutMs: Long?, val note: String) {
+    IMMEDIATE("Сразу", 0L, "При запуске и каждом возврате из фона"),
+    MIN_1("1 минута", 60_000L, "При запуске и через 1 минуту в фоне"),
+    MIN_5("5 минут", 300_000L, "При запуске и через 5 минут в фоне"),
+    MIN_15("15 минут", 900_000L, "При запуске и через 15 минут в фоне"),
+    LAUNCH_ONLY("При запуске", null, "Только при холодном запуске, без таймера в фоне"),
+    OFF("Выключена", null, "Сохраненный вход откроется без проверки");
 
-internal fun shouldRelock(backgroundedAt: Long?, nowMs: Long, timeoutMs: Long = relockTimeoutMs): Boolean {
+    val enabled: Boolean get() = this != OFF
+}
+
+internal const val unlockModePrefKey = "unlock_mode"
+internal val defaultUnlockMode = UnlockMode.MIN_5
+
+internal val LocalUnlockMode = staticCompositionLocalOf { defaultUnlockMode to { _: UnlockMode -> Unit } }
+
+internal fun parseUnlockMode(raw: String?): UnlockMode =
+    UnlockMode.entries.find { it.name == raw } ?: defaultUnlockMode
+
+internal fun loadUnlockMode(context: Context): UnlockMode =
+    parseUnlockMode(context.getSharedPreferences("hub", 0).getString(unlockModePrefKey, null))
+
+internal fun saveUnlockMode(context: Context, mode: UnlockMode) {
+    context.getSharedPreferences("hub", 0).edit { putString(unlockModePrefKey, mode.name) }
+}
+
+internal fun shouldRelock(backgroundedAt: Long?, nowMs: Long, mode: UnlockMode = defaultUnlockMode): Boolean {
+    val timeoutMs = mode.timeoutMs ?: return false
     if (backgroundedAt == null) return false
     val elapsed = nowMs - backgroundedAt
     return elapsed < 0L || elapsed >= timeoutMs
@@ -194,6 +226,57 @@ internal fun LockScreen(onUnlock: () -> Unit, onForget: () -> Unit) {
             }
         }) {
             Text("Сохраненная сессия и локальный кэш на устройстве будут удалены. Придется войти снова.")
+        }
+    }
+}
+
+@Composable
+internal fun UnlockModeSheet(
+    mode: UnlockMode,
+    deviceSecure: Boolean,
+    canLockNow: Boolean,
+    onSelect: (UnlockMode) -> Unit,
+    onLockNow: () -> Unit,
+    close: () -> Unit
+) {
+    HubOverlay("Защита входа", close, bottom = true) {
+        if (!deviceSecure) {
+            Caption("На устройстве не задана блокировка экрана. Включите PIN или отпечаток в настройках Android.")
+        } else {
+            Caption("Работает при включенной галочке «Оставаться в системе».")
+        }
+        Group {
+            UnlockMode.entries.forEach { option ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .semantics { selected = option == mode }
+                        .clickable { onSelect(option) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(option.label, fontSize = 15.sp, fontWeight = FontWeight.Medium, lineHeight = 20.sp)
+                        Text(option.note, color = colors.onSurfaceVariant, fontSize = 13.sp, lineHeight = 18.sp)
+                    }
+                    if (option == mode) Icon(Icons.Default.Check, null, tint = colors.primary)
+                }
+            }
+        }
+        if (mode == UnlockMode.OFF) {
+            Text(
+                "При выключенной защите любой, кто возьмет разблокированный телефон, сможет открыть сохраненную сессию без подтверждения.",
+                color = colors.error,
+                fontSize = 13.sp,
+                lineHeight = 18.sp
+            )
+        }
+        if (canLockNow) {
+            HubAction(onClick = onLockNow, modifier = Modifier.fillMaxWidth(), secondary = true) {
+                Text("Заблокировать сейчас")
+            }
         }
     }
 }

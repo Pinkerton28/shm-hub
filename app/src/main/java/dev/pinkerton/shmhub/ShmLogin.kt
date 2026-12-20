@@ -193,8 +193,13 @@ private fun SignIn(connection: ShmConnection) {
         if (connection.keepSession) {
             val deviceSecure = remember(context) { canUnlockDevice(context) }
             Caption(
-                if (deviceSecure) "При запуске и после паузы запросит отпечаток или PIN устройства."
-                else "На устройстве не задана блокировка экрана. Вход откроется без дополнительной проверки."
+                when {
+                    !deviceSecure -> "На устройстве не задана блокировка экрана. Вход откроется без дополнительной проверки."
+                    connection.unlockMode == UnlockMode.OFF -> "Защита входа выключена в меню. Вход откроется без дополнительной проверки."
+                    connection.unlockMode == UnlockMode.LAUNCH_ONLY -> "При запуске запросит отпечаток или PIN устройства. Режим меняется в меню."
+                    connection.unlockMode == UnlockMode.IMMEDIATE -> "При запуске и возврате из фона запросит отпечаток или PIN устройства."
+                    else -> "При запуске и после паузы (${connection.unlockMode.label}) запросит отпечаток или PIN устройства."
+                }
             )
         }
         if (connection.error.isNotEmpty()) Text(connection.error, Modifier.padding(top = 12.dp), color = colors.error)

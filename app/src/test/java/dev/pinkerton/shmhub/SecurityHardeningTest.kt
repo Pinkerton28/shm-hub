@@ -104,12 +104,35 @@ class SecurityHardeningTest {
     }
 
     @Test fun relockTimeoutLogic() {
-        assertFalse(shouldRelock(null, 1_000_000L))
-        assertFalse(shouldRelock(100_000L, 100_000L))
-        assertFalse(shouldRelock(100_000L, 399_999L))
-        assertTrue(shouldRelock(100_000L, 400_000L))
-        assertTrue(shouldRelock(100_000L, 500_000L))
-        assertTrue(shouldRelock(500_000L, 100_000L))
+        assertFalse(shouldRelock(null, 1_000_000L, UnlockMode.IMMEDIATE))
+        assertTrue(shouldRelock(100_000L, 100_000L, UnlockMode.IMMEDIATE))
+        assertTrue(shouldRelock(500_000L, 100_000L, UnlockMode.IMMEDIATE))
+
+        assertFalse(shouldRelock(100_000L, 159_999L, UnlockMode.MIN_1))
+        assertTrue(shouldRelock(100_000L, 160_000L, UnlockMode.MIN_1))
+
+        assertFalse(shouldRelock(null, 1_000_000L, UnlockMode.MIN_5))
+        assertFalse(shouldRelock(100_000L, 100_000L, UnlockMode.MIN_5))
+        assertFalse(shouldRelock(100_000L, 399_999L, UnlockMode.MIN_5))
+        assertTrue(shouldRelock(100_000L, 400_000L, UnlockMode.MIN_5))
+        assertTrue(shouldRelock(100_000L, 500_000L, UnlockMode.MIN_5))
+        assertTrue(shouldRelock(500_000L, 100_000L, UnlockMode.MIN_5))
+
+        assertFalse(shouldRelock(100_000L, 999_999L, UnlockMode.MIN_15))
+        assertTrue(shouldRelock(100_000L, 1_000_000L, UnlockMode.MIN_15))
+
+        assertFalse(shouldRelock(100_000L, 999_999_999L, UnlockMode.LAUNCH_ONLY))
+        assertFalse(shouldRelock(500_000L, 100_000L, UnlockMode.LAUNCH_ONLY))
+        assertFalse(shouldRelock(100_000L, 999_999_999L, UnlockMode.OFF))
+        assertFalse(shouldRelock(500_000L, 100_000L, UnlockMode.OFF))
+    }
+
+    @Test fun unlockModeParsingDefaultsToFiveMinutes() {
+        assertEquals(UnlockMode.MIN_5, parseUnlockMode(null))
+        assertEquals(UnlockMode.MIN_5, parseUnlockMode("UNKNOWN"))
+        for (mode in UnlockMode.entries) {
+            assertEquals(mode, parseUnlockMode(mode.name))
+        }
     }
 
     @Test fun criticalEnumsPreserveStableNames() {
@@ -118,5 +141,7 @@ class SecurityHardeningTest {
         assertEquals(Endpoint.LOGIN, Endpoint.valueOf("LOGIN"))
         assertEquals(ActionMode.SERVER, ActionMode.valueOf("SERVER"))
         assertEquals(Stage.LOCKED, Stage.valueOf("LOCKED"))
+        assertEquals(UnlockMode.MIN_5, UnlockMode.valueOf("MIN_5"))
+        assertEquals(UnlockMode.OFF, UnlockMode.valueOf("OFF"))
     }
 }

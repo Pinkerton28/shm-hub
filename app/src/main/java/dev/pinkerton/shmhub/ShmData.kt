@@ -19,8 +19,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -42,6 +45,10 @@ internal fun HubMenu(open: Open, connection: ShmConnection?, connect: () -> Unit
     val host=connection?.server?.host
     var folded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(emptyList<String>()) }
     val live = host != null
+    val (unlockMode, changeUnlockMode) = LocalUnlockMode.current
+    val context = LocalContext.current
+    var showUnlockSheet by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val deviceSecure = remember(context, showUnlockSheet) { canUnlockDevice(context) }
     @Composable
     fun entry(title: String, route: String) {
         if (live && route !in connectedRoutes) {
@@ -56,6 +63,12 @@ internal fun HubMenu(open: Open, connection: ShmConnection?, connect: () -> Unit
             if (connection!=null) Item("Загрузка данных",value="${connection.downloads.saved.size} из ${connection.downloads.options.parts.size}") {
                 connection.downloads.dialog=true
             }
+            Item(
+                "Защита входа",
+                value = if (deviceSecure) unlockMode.label else "Нет блокировки",
+                icon = ImageVector.vectorResource(R.drawable.ic_key_round),
+                onClick = { showUnlockSheet = true }
+            )
         }
         ThemePicker()
         if (connection!=null) PanelMenu(connection,open)
@@ -80,6 +93,19 @@ internal fun HubMenu(open: Open, connection: ShmConnection?, connect: () -> Unit
                 }
             }
         }
+    }
+    if (showUnlockSheet) {
+        UnlockModeSheet(
+            mode = unlockMode,
+            deviceSecure = deviceSecure,
+            canLockNow = live && connection != null && connection.keepSession && unlockMode.enabled && deviceSecure,
+            onSelect = changeUnlockMode,
+            onLockNow = {
+                showUnlockSheet = false
+                connection?.lockNow()
+            },
+            close = { showUnlockSheet = false }
+        )
     }
 }
 

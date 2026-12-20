@@ -113,7 +113,10 @@ class MainActivity : ComponentActivity() {
                 onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE) }
             }
             MaterialTheme(colorScheme = scheme) {
-                CompositionLocalProvider(LocalThemeChoice provides (choice to change)) {
+                CompositionLocalProvider(
+                    LocalThemeChoice provides (choice to change),
+                    LocalUnlockMode provides (connection.unlockMode to connection::changeUnlockMode)
+                ) {
                     when (connection.stage) {
                         Stage.DEMO -> key("demo") { Hub(null, connection::disconnect) }
                         Stage.LOCKED -> LockScreen(onUnlock = connection::unlock, onForget = connection::disconnect)
