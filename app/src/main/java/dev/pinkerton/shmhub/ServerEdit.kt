@@ -14,8 +14,19 @@ internal val distributions = listOf("random","by-one","evenly")
 private val mailFields = listOf("user","password","from","bcc")
 private val managedSettings = mailFields + listOf("cmd","template_id","key_id","max_services")
 
+private fun JSONObject.sshTestIssue(): String? {
+    val settings = parsedSettings() ?: return "Не удалось прочитать настройки сервера."
+    // SHM объединяет параметры задачи с сохраненными настройками при выполнении.
+    if (!settings.isNull("template_id") && settings.optString("template_id").isNotEmpty())
+        return "TEST SSH недоступен. SHM может выполнить сохраненный шаблон вместо проверки."
+    if (listOf("shell","stdin").any { !settings.isNull(it) && settings.optString(it).isNotEmpty() })
+        return "TEST SSH недоступен. В настройках сервера задана оболочка или входной сценарий."
+    return null
+}
+
 internal class ServerSource(val target: ServerTarget,row: JSONObject) {
     val version = configVersion(row)
+    val sshTestIssue = row.sshTestIssue()
     val name = row.field("name")
     val values = buildMap {
         put("name",name)
@@ -97,6 +108,16 @@ internal class ServerChange(
         summary["Группа"] = "#$group · $transport"
         if (host.isNotEmpty()) summary["Хост"] = visibleHost(host)
         summary["Статус"] = serverState(enabled.toString())
+        if (action == ServerAction.SSH) {
+            require(transport == "ssh") { "Выберите группу SSH" }
+            val issue = requireNotNull(source).sshTestIssue
+            require(issue == null) { issue.orEmpty() }
+            val key = requireNotNull(v["key_id"]?.toLongOrNull()?.takeIf { it > 0 }) { "Выберите ключ SSH" }
+            fields.put("key_id",key)
+            summary["Ключ"] = "#$key"
+            summary["Проверить"] = "Подключение по SSH командой uname"
+            return
+        }
         val old = if (source == null) JSONObject() else JSONObject(requireNotNull(source.extra))
         val next = recordJson(extra) as? JSONObject ?: throw IllegalArgumentException("Настройки должны быть объектом JSON")
         require(managedSettings.none { next.has(it) }) { "Используйте поля формы для параметров подключения" }
@@ -112,7 +133,6 @@ internal class ServerChange(
         val command = v["mode"] == "cmd"
         require(!command || transport == "ssh") { "Команда доступна для SSH" }
         require(when (action) {
-            ServerAction.SSH -> transport == "ssh"
             ServerAction.INIT -> transport == "ssh" && !command
             ServerAction.MAIL -> transport == "mail"
             else -> true
@@ -140,21 +160,25 @@ internal class ServerChange(
         when (action) {
             ServerAction.INIT -> summary["Выполнить"] = "Шаблон на сервере"
             ServerAction.MAIL -> summary["Отправить"] = "Тестовое письмо"
-            ServerAction.SSH -> summary["Проверить"] = "Подключение по SSH"
             else -> Unit
         }
     }
 
     fun body(current: JSONObject?): JSONObject? {
         if (action == ServerAction.DELETE) return null
+        if (action == ServerAction.SSH) {
+            val issue = requireNotNull(current).sshTestIssue()
+            if (issue != null) throw ConnectionIssue.Failure(issue)
+            return JSONObject().put("server_id",requireNotNull(source).target.id)
+                .put("host",fields.getString("host")).put("key_id",fields.getLong("key_id")).put("cmd","uname")
+        }
         val body = JSONObject(fields.toString())
         if (kind != ServerKind.SERVER) return body
         val settings = if (current == null) JSONObject() else JSONObject(requireNotNull(current.parsedSettings()).toString())
         mergeUserSettings(settings,patch)
-        if (action == ServerAction.SSH || action == ServerAction.INIT) {
+        if (action == ServerAction.INIT) {
             settings.put("host",fields.getString("host"))
-            if (action == ServerAction.INIT) settings.put("server_id",requireNotNull(source).target.id)
-            else settings.remove("server_id")
+            settings.put("server_id",requireNotNull(source).target.id)
             return settings
         }
         return body.put("settings",settings)

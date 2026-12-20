@@ -121,6 +121,12 @@ internal enum class Endpoint(val path: String) {
     VERSION_SOURCE("admin/cloud/template/import")
 }
 
+internal fun serverReply(endpoint: Endpoint, raw: String): JSONObject {
+    // mail_test.cgi в SHM 3.10.0 отвечает пустым массивом после постановки письма в очередь.
+    if (endpoint == Endpoint.MAIL_TEST && raw.trim().matches(Regex("""\[\s*]"""))) return JSONObject()
+    return JSONObject(raw)
+}
+
 internal sealed class ConnectionIssue : Exception() {
     class Gate(val origin: HttpUrl) : ConnectionIssue()
     class SignIn : ConnectionIssue()
@@ -343,7 +349,8 @@ internal class ShmApi(private val server: HttpUrl, private val gateCookie: Strin
     }
 
     fun servers() = ServerGateway({ endpoint,params -> request(endpoint,params) }) { change,body ->
-        JSONObject(transfer(change.endpoint,change.query,body,update = ServerWrite(change)).toString(Charsets.UTF_8))
+        val raw = transfer(change.endpoint,change.query,body,update = ServerWrite(change)).toString(Charsets.UTF_8)
+        serverReply(change.endpoint,raw)
     }
 
     private class CatalogWrite(val change: CatalogChange) : Write {

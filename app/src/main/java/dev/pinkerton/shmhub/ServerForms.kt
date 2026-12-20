@@ -165,10 +165,11 @@ private fun ServerInputs(connection: ShmConnection, source: ServerSource?, actio
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (transport == "mail") TextButton(onClick = { diagnostic = ServerAction.MAIL }) { Text("TEST MAIL") }
             if (transport == "ssh") {
-                TextButton(onClick = { diagnostic = ServerAction.SSH }) { Text("TEST SSH") }
+                TextButton(enabled = source.sshTestIssue == null, onClick = { diagnostic = ServerAction.SSH }) { Text("TEST SSH") }
                 if (v["mode"] == "template") TextButton(onClick = { diagnostic = ServerAction.INIT }) { Text("INIT") }
             }
         }
+        if (transport == "ssh") source.sshTestIssue?.let { Caption(it) }
         diagnostic?.let { test ->
             var request by remember { mutableStateOf<ServerChange?>(null) }
             RecordForm(connection,test.title,false,false,{ diagnostic = null },{
@@ -181,7 +182,7 @@ private fun ServerInputs(connection: ShmConnection, source: ServerSource?, actio
                 Text(when (test) {
                     ServerAction.MAIL -> "SHM поставит тестовое письмо в очередь."
                     ServerAction.INIT -> "Выполнить шаблон на сервере? Действие может изменить его состояние."
-                    else -> "Проверить подключение по SSH?"
+                    else -> "Проверить подключение по SSH командой uname? Не меняйте шаблон сервера до завершения проверки."
                 })
                 Caption("Настройки формы не сохранятся.")
             }

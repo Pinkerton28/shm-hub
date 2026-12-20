@@ -31,15 +31,26 @@ class ServerEditTest {
 
     @Test fun diagnosticsUseSettingsAndPipeline() {
         for (action in listOf(ServerAction.SSH,ServerAction.INIT)) {
-            val cmd = change(action)
+            val current = JSONObject(row.toString())
+            if (action == ServerAction.SSH) current.getJSONObject("settings").apply {
+                remove("template_id")
+                put("cmd","echo saved")
+            }
+            val item = ServerSource(target,current)
+            val cmd = ServerChange(server,action,item,item.inputs,item.extra!!)
             val gw = ServerGateway({ endpoint,_ ->
-                reply(if (endpoint == Endpoint.SERVERS) row else JSONObject("""{"group_id":5,"transport":"ssh"}"""))
+                reply(if (endpoint == Endpoint.SERVERS) current else JSONObject("""{"group_id":5,"transport":"ssh"}"""))
             },{ change,body ->
                 assertEquals(if (action == ServerAction.SSH) Endpoint.SSH_TEST else Endpoint.SSH_INIT,change.endpoint)
                 assertEquals("PUT",change.action.method)
                 assertEquals("localhost",body!!.getString("host"))
                 assertEquals(7,body.getInt("key_id"))
-                assertEquals(action == ServerAction.INIT,body.has("server_id"))
+                assertEquals(8,body.getInt("server_id"))
+                if (action == ServerAction.SSH) {
+                    assertEquals(setOf("host","key_id","server_id","cmd"),body.keys().asSequence().toSet())
+                    assertEquals("uname",body.getString("cmd"))
+                    assertEquals(7,body.getInt("key_id"))
+                } else assertEquals("demo",body.getString("template_id"))
                 assertFalse(body.has("settings"))
                 reply(JSONObject().put("pipeline_id",99))
             })
@@ -90,5 +101,30 @@ class ServerEditTest {
         assertThrows(IllegalArgumentException::class.java) {
             ServerChange(ServerKind.KEY,ServerAction.CREATE,null,mapOf("name" to "a","public_key" to "PRIVATE KEY"))
         }
+    }
+
+    @Test fun sshNeverUsesTemplateOrCustomInput() {
+        assertThrows(IllegalArgumentException::class.java) {
+            change(ServerAction.SSH,source.inputs.minus("template_id") + ("mode" to "cmd"))
+        }
+        val clean = JSONObject(row.toString()).put("settings",JSONObject().put("key_id",7))
+        val item = ServerSource(target,clean)
+        val cmd = ServerChange(server,ServerAction.SSH,item,item.inputs + ("template_id" to "draft"))
+        assertFalse(cmd.body(clean)!!.has("template_id"))
+        for (field in listOf("template_id","shell","stdin")) {
+            val changed = JSONObject(clean.toString()).apply { getJSONObject("settings").put(field,"custom") }
+            assertThrows(ConnectionIssue.Failure::class.java) { cmd.body(changed) }
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            ServerChange(server,ServerAction.SSH,item,item.inputs.minus("key_id"))
+        }
+    }
+
+    @Test fun emptyArrayOnlyConfirmsMailSubmission() {
+        assertEquals(0,serverReply(Endpoint.MAIL_TEST," [ ]\n").length())
+        assertEquals("error",serverReply(Endpoint.MAIL_TEST,"""{"error":"error"}""").getString("error"))
+        for (invalid in listOf("","[1]","[]error","null"))
+            assertThrows(org.json.JSONException::class.java) { serverReply(Endpoint.MAIL_TEST,invalid) }
+        assertThrows(org.json.JSONException::class.java) { serverReply(Endpoint.SSH_TEST,"[]") }
     }
 }
